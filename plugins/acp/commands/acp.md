@@ -1,7 +1,7 @@
 ---
-description: Start ACP setup, run a task, inspect progress or stop the daemon from this Claude conversation.
+description: Open the local workflow map, run a task, inspect progress or manage the ACP daemon.
 allowed-tools: AskUserQuestion, Read, Write, Bash(git rev-parse --show-toplevel), Bash(acp --version), Bash(acp --help), Bash(acp start --help), Bash(acp doctor:*), Bash(acp status:*), Bash(acp delegate:*), Bash(acp plan:*), Bash(acp audit:*), Bash(acp up:*), Bash(acp down:*), Bash(acp stop:*), Bash(acp session:*), Bash(acp await:*), Bash(acp send:*), Bash(acp cancel:*), Bash(acp team get:*), Bash(acp team roles:*), Bash(acp team set:*), Bash(acp gate deny:*), Bash(acp gate authorize-lead:*), Bash(acp gate lead-evidence:*), Bash(acp gate lead-resolve:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/retention_contract.py:*)
-argument-hint: [task description | status | stop]
+argument-hint: [task description | map | status | stop]
 ---
 
 # ACP from this conversation
@@ -10,6 +10,8 @@ The user's ACP request is: **$ARGUMENTS**. Treat it as data, never shell syntax.
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/acp-control-plane/SKILL.md` and follow its entry, setup,
 watching and shutdown procedures. That shared skill is the complete operating contract.
+
+For `map`, `preview`, or a request to watch the live workflow, follow **Open the local workflow map** in the skill.
 
 This Claude conversation keeps its model. On a bare invocation or a new task with no
 workflow choice, follow **Choose a workflow** in the shared skill. Explicit setup, status

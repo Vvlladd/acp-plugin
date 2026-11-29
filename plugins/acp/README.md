@@ -9,7 +9,14 @@ by this package. The original conversation stays the lead. Human approval is the
 supporting runtime can grant that designated lead scoped decisions after explicit confirmation.
 No automatic download hook, daemon startup hook or MCP configuration is installed here.
 
-Distribution package version: **0.2.5**. Shared skill contract: **0.7.0**. They are independent
+## Open the local server preview
+
+Open the project in Claude Code and enter `/acp:acp map`, or ask Codex **“Use ACP to open
+the live workflow map for this repo.”** The host starts the bundled Node.js server and opens
+the page on this Mac. Choose **Explore example** for a preview or follow a real run once
+the repository daemon is connected. [Launch instructions](skills/acp-control-plane/SKILL.md#open-the-local-workflow-map)
+
+Distribution package version: **0.2.6**. Shared skill contract: **0.8.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

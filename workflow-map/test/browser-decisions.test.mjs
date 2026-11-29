@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as context from "../public/workflow-ui.mjs";
+import * as context from "../../plugins/acp/workflow-map/public/workflow-ui.mjs";
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test('a lead-to-child edge opens the child run conversation', () => {

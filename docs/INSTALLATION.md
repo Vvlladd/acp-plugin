@@ -106,6 +106,13 @@ Keep one active ACP plugin per host. If an older private ACP plugin is installed
 and choose which installation to retain before enabling this one. Do not remove credentials or
 runtime history as part of plugin migration. See [compatibility](COMPATIBILITY.md).
 
+## Open the browser preview
+
+In a fresh local chat for your Git project, ask Codex **“Use ACP to open the live workflow
+map for this repo”** or enter `/acp:acp map` in Claude Code. Plugin 0.2.6 and later
+include the viewer. Install Node.js if the host cannot find `node`. **Explore example**
+works before the first task. [Workflow map guide](../workflow-map/README.md#start)
+
 ## 3. First task
 
 Ask: “Use ACP for this repository. Inspect readiness and the saved team first, and help me define
@@ -124,6 +131,26 @@ optional Mac app remain fallbacks. Disabled checks remain unperformed. Full chat
 between the host and optional app is not promised.
 
 ## Update, rollback and uninstall
+
+To get the bundled workflow map from an existing GitHub marketplace install, run the two
+commands for your host, then open a fresh chat in your project.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace update acp-community
+claude plugin update acp@acp-community
+```
+
+**Codex**
+
+```sh
+codex plugin marketplace upgrade acp-community
+codex plugin add acp@acp-community
+```
+
+If your marketplace points at a local clone, update that clone to the current public
+`main` before updating the plugin.
 
 Finish active work and gates before switching runtime versions. Keep the previous version folder
 and history. Change PATH to the desired version and check `command -v acp`; a new plugin does not

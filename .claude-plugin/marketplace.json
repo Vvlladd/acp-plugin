@@ -7,9 +7,9 @@
     {
       "name": "acp",
       "source": "./plugins/acp",
-      "description": "Operate a separately installed local ACP daemon from your existing Claude Code or Codex conversation, with selected workers and human integration gates.",
-      "version": "0.2.5"
+      "description": "Coordinate workers from Claude Code or Codex and open the local workflow map to see their messages, checks and approvals.",
+      "version": "0.2.6"
     }
   ],
-  "description": "Free host instructions for a separately installed local ACP daemon."
+  "description": "Host skills and a local workflow map for the ACP daemon."
 }

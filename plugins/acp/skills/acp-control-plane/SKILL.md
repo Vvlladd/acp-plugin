@@ -1,11 +1,11 @@
 ---
 name: acp-control-plane
 description: >
-  Run a task through the ACP worker daemon, inspect its team and progress, or start and stop
+  Open a local browser preview of the live workflow map, run a task, inspect workers, or start and stop
   the daemon from Claude Code or Codex. Use for requests to operate the agent control plane;
   ordinary development of the ACP repository does not itself invoke this workflow.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # Driving the ACP control plane from a terminal session
@@ -19,12 +19,39 @@ The November 23 runtime preview supports per-run lead decisions and worker trans
 the browser map. Check the connected daemon’s capabilities before requesting a grant.
 Use human integration confirmation for ordinary runs.
 
+## Open the local workflow map
+
+Route an explicit request for a workflow map, server preview, or live view of the lead and
+workers here, including `/acp:acp map`. This is a viewing action. Open it directly without
+a workflow picker or a new task. Use the Git repository the person wants to watch.
+
+The Node.js server and browser assets ship inside this installed plugin. In Claude Code
+use `$CLAUDE_PLUGIN_ROOT` for the plugin directory. In Codex, start from the directory containing this
+loaded skill file (`skills/acp-control-plane/`) and go up two directories to the plugin root. Run this command
+in a long-lived host terminal or background tool session, substituting both absolute paths. Use
+the host’s normal permission flow for local server and browser access when required.
+
+```sh
+node "/absolute/plugin/root/workflow-map/serve.mjs" --repo "/absolute/target/repo" --port 0 --open
+```
+
+On macOS, `--open` opens the paired browser locally and keeps the key out of the tool log.
+Keep the viewer running while the person uses it. For terminal-only use, the person can
+omit `--open` in their own terminal and open the printed link on that same Mac. Keep the
+pairing link private. If Node is missing, identify it as the prerequisite (Node 24 is tested).
+If the bundled server is missing, check the ACP plugin version and refresh to 0.2.6 or later.
+
+For a preview with no daemon, choose **Explore example**. For a live request, attach to
+the project’s existing ACP daemon or use the managed startup and host-session procedure
+below. A connected project with no runs shows an empty map until a task starts. Opening
+the map does not delegate work or approve a decision.
+
 ## Choose a workflow
 
 When the person explicitly invokes ACP for new work, ask only for the workflow or approval
 policy they left open. A bare invocation or “Use ACP to implement …” opens the chooser.
 Ordinary coding requests follow the host and repository instructions. Honor an existing
-choice for this task. Route status, stop, explicit setup, audit and existing-run follow-ups
+choice for this task. Route map, status, stop, explicit setup, audit and existing-run follow-ups
 directly to their own procedures.
 
 Before starting a daemon, changing files or delegating, ask **“How should we run this task?”**

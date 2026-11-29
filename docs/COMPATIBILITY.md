@@ -1,13 +1,14 @@
 # Compatibility and release status
 
-Updated 2026-11-23. The November Apple Silicon preview supports the browser map’s worker
+Updated 2026-11-29. The November Apple Silicon preview supports the browser map’s worker
 transcripts and per-run lead approvals. Ordinary runs ask the person before integration.
 [Release manifest](runtime-release.json) · [Workflow map](../workflow-map/README.md)
 
 | Component | Package expectation | Limit |
 |---|---|---|
-| Plugin distribution | `0.2.5` in portable/Claude/Codex identities | Independent of daemon and skill versions |
-| Shared skill contract | `0.7.0`, recorded in skill metadata | Commands require matching runtime capabilities |
+| Plugin distribution | `0.2.6` in portable/Claude/Codex identities | Independent of daemon and skill versions |
+| Browser preview | Bundled Node.js server and assets, tested with Node 24 | The example runs offline. Live activity needs the project daemon. |
+| Shared skill contract | `0.8.0`, recorded in skill metadata | Commands require matching runtime capabilities |
 | Runtime | Trusted CLI plus matching `acp-swift-checks` | Separate [preview asset](runtime-release.json); not bundled in plugin source |
 | Current public preview | macOS 26+; Apple Silicon CLI and matching arm64 analyzer | Locally tested on macOS 27; no Intel CLI, notarization or second-machine acceptance |
 | Host workflow | Existing local Claude Code/Codex chat with shell execution | No browser-only runtime; does not change the host's model |

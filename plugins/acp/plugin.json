@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "acp",
-  "version": "0.2.5",
-  "description": "Operate a separately installed local ACP daemon from your existing Claude Code or Codex conversation, with selected workers and human integration gates.",
+  "version": "0.2.6",
+  "description": "Coordinate workers from Claude Code or Codex and open the local workflow map to see their messages, checks and approvals.",
   "author": {
     "name": "Vlad"
   },
