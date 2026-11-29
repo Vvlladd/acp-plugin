@@ -43,8 +43,22 @@ const active = (s) =>
 const waiting = (s) => /pending|waiting|approval|blocked/.test(s || "");
 let auth = {};
 try {
-  auth = JSON.parse(sessionStorage.getItem("acp-workflow-session") || "{}");
+  const saved = JSON.parse(sessionStorage.getItem("acp-workflow-session"));
+  if (saved?.token && saved.streamToken) auth = saved;
 } catch {}
+const pairingHelp = "Open the viewer’s private launch link in this tab. If you started it with --open, type c and press Return in its terminal to copy the link.";
+const connectionStates = {
+  connecting: { label: "Connecting", title: "Connecting to ACP", text: "Waiting for the viewer’s first update." },
+  pairing: { label: "Pairing", title: "Pairing this browser", text: "Checking the private launch link." },
+  unpaired: { label: "Unpaired", title: "Pair this browser", text: pairingHelp },
+  pairFailed: { label: "Unpaired", title: "Couldn’t pair this browser", text: pairingHelp },
+  expired: { label: "Pairing expired", title: "Browser pairing expired", text: pairingHelp },
+  offline: { label: "Daemon offline", title: "Project daemon unavailable", text: "This browser is paired. The map will update here when the project’s ACP daemon is available." },
+  reconnecting: { label: "Reconnecting", title: "Reconnecting to the viewer", text: "Keep this tab open while it retries the local viewer." },
+  unreadable: { label: "Waiting for update", title: "Waiting for a valid update", text: "The viewer sent an unreadable update. This tab is listening for the next one." },
+  live: { label: "Connection live", title: "No runs yet", text: "ACP is connected. Runs and handoffs will appear here when work starts." },
+  example: { label: "Example replay" },
+};
 const state = () => (demo ? example() : live);
 const run = () => state().runs.find((r) => r.id === runId) || state().runs[0];
 const statusClass = (s) => (waiting(s) ? "wait" : active(s) ? "" : "quiet");
@@ -389,25 +403,18 @@ function render(reset = false) {
   const s = state(),
     r = run();
   if (r) runId = r.id;
-  $("connection").textContent = demo
-    ? "Example replay"
-    : s.connection === "live"
-      ? "Connection live"
-      : s.connection === "connecting"
-        ? "Connecting"
-        : "Offline";
-  $("connection").className = "connection " + (demo ? "example" : s.connection);
+  const status = connectionStates[s.connection];
+  $("connection").textContent = status.label;
+  $("connection").className = "connection " + s.connection;
   $("exampleBar").hidden = !demo;
   $("example").hidden = demo;
-  $("notice").hidden = demo;
+  $("notice").hidden = demo || (!r && !s.updatedAt);
+  const project = s.repo || "ACP";
   $("notice").textContent =
     s.connection === "live"
-      ? `Observing ACP · updated ${s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString() : "just now"}`
-      : (s.message ||
-          "ACP is unavailable. Open the paired launch link, or explore the example.") +
-        (s.updatedAt
-          ? " Last known state: " + new Date(s.updatedAt).toLocaleString()
-          : "");
+      ? `Observing ${project} · updated ${s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString() : "just now"}`
+      : [status.title, s.updatedAt && "Last known state: " + new Date(s.updatedAt).toLocaleString()]
+          .filter(Boolean).join(" · ");
   $("runs").replaceChildren(
     ...s.runs.map((x) => {
       const o = el(
@@ -421,16 +428,17 @@ function render(reset = false) {
   $("runs").value = runId || "";
   $("runs").disabled = !s.runs.length;
   $("empty").hidden = !!r?.nodes?.length;
-  $("emptyTitle").textContent = s.connection === "live" ? "No runs yet" : "Connect to see your workflow";
-  $("emptyText").textContent = s.connection === "live"
-    ? "ACP is connected. Runs and handoffs will appear here when work starts."
-    : "Pair this browser using the local launch URL. When ACP is available, your runs and handoffs appear here.";
+  $("emptyTitle").textContent = status.title || "";
+  $("emptyText").textContent =
+    (s.repo && (s.connection === "offline" || s.connection === "live") ? s.repo + " · " : "") + (status.text || "");
   $("nodes").replaceChildren();
   $("lines").replaceChildren();
   $("runSummary").replaceChildren();
   $("activity").replaceChildren();
   if (!r) {
     selected = null;
+    $("activityCount").textContent = "";
+    $("attention")?.remove();
     inspect();
     return;
   }
@@ -1004,7 +1012,7 @@ async function loadGate(n, epoch) {
 }
 // Decision helpers are pure so payload and failure semantics can be checked independently.
 
-async function request(url, body) {
+async function request(url, body, signal) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
   if (auth.token) headers.Authorization = "Bearer " + auth.token;
@@ -1012,6 +1020,7 @@ async function request(url, body) {
     method: body ? "POST" : "GET",
     headers,
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
   let data;
   try {
@@ -1185,54 +1194,82 @@ setInterval(() => {
     if (tick % 4 === 0) render();
   }
 }, 1200);
+function setConnection(connection) {
+  live.connection = connection;
+  if (!demo) render();
+}
+
+function clearSession() {
+  auth = {};
+  try { sessionStorage.removeItem("acp-workflow-session"); } catch {}
+}
+
 async function connect() {
-  const fragment = new URLSearchParams(location.hash.slice(1)),
-    key = fragment.get("key");
+  const key = new URLSearchParams(location.hash.slice(1)).get("key");
   if (key) {
     history.replaceState(null, "", location.pathname + location.search);
+    clearSession();
+    setConnection("pairing");
     try {
-      auth = await request("/api/session", {
-        key,
-      });
+      auth = await request("/api/session", { key }, AbortSignal.timeout(10000));
       try {
         sessionStorage.setItem("acp-workflow-session", JSON.stringify(auth));
       } catch {}
-    } catch (e) {
-      live.connection = "offline";
-      live.message = "Pairing failed: " + e.message;
-      render();
+    } catch {
+      setConnection("pairFailed");
       return;
     }
   }
   if (!auth.streamToken) {
-    live.connection = "offline";
-    live.message =
-      "Browser not paired. Open the local launch URL printed by the server to connect to ACP. The example is available without pairing.";
-    if (!demo) render();
+    setConnection("unpaired");
     return;
   }
-  source = new EventSource(
+  setConnection("connecting");
+  openStream();
+}
+
+async function reconnect() {
+  // EventSource hides the HTTP status. Ask the viewer whether this session still exists.
+  try {
+    await request("/api/session", undefined, AbortSignal.timeout(10000));
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      clearSession();
+      live = { connection: "expired", runs: [], updatedAt: null };
+      if (!demo) render();
+      return;
+    }
+    setTimeout(reconnect, 2000);
+    return;
+  }
+  openStream();
+}
+
+function openStream() {
+  const stream = new EventSource(
     "/api/events?token=" + encodeURIComponent(auth.streamToken),
   );
-  source.onmessage = (e) => {
+  source = stream;
+  stream.onmessage = (e) => {
+    if (source !== stream) return;
+    let next;
     try {
-      const next = JSON.parse(e.data);
-      if (!Array.isArray(next.runs)) return;
-      const first = !live.runs.length;
-      live = next;
-      if (!demo) render(first);
-    } catch {
-      live.connection = "offline";
-      live.message =
-        "Received an unreadable update; waiting for a valid snapshot.";
-      if (!demo) render();
+      next = JSON.parse(e.data);
+    } catch {}
+    if (!Array.isArray(next?.runs) || !["connecting", "offline", "live"].includes(next.connection)) {
+      setConnection("unreadable");
+      return;
     }
+    const first = !live.runs.length;
+    live = next;
+    if (!demo) render(first);
   };
-  source.onerror = () => {
-    live.connection = "offline";
-    live.message =
-      "Connection lost or browser is unpaired. Use the launch URL to pair; reconnecting automatically.";
-    if (!demo) render();
+  stream.onerror = () => {
+    if (source !== stream) return;
+    source = null;
+    stream.close();
+    setConnection("reconnecting");
+    setTimeout(reconnect, 2000);
   };
 }
 render();

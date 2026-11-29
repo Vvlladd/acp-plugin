@@ -5,7 +5,7 @@ description: >
   the daemon from Claude Code or Codex. Use for requests to operate the agent control plane;
   ordinary development of the ACP repository does not itself invoke this workflow.
 metadata:
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 # Driving the ACP control plane from a terminal session
@@ -25,26 +25,38 @@ Route an explicit request for a workflow map, server preview, or live view of th
 workers here, including `/acp:acp map`. This is a viewing action. Open it directly without
 a workflow picker or a new task. Use the Git repository the person wants to watch.
 
+For **map** or **live map**, run `acp up --managed --repo <root>` first to attach to
+the existing owner or bring up a missing daemon. Retain this conversation's session
+as described under **Session lifetime and shutdown**. Use the same repository root and
+`ACP_STATE_DIR` for the viewer. If startup fails, report the failure and let the map
+show its offline state. For an explicit **example** or **preview only**, launch only the viewer.
+
 The Node.js server and browser assets ship inside this installed plugin. In Claude Code
 use `$CLAUDE_PLUGIN_ROOT` for the plugin directory. In Codex, start from the directory containing this
 loaded skill file (`skills/acp-control-plane/`) and go up two directories to the plugin root. Run this command
-in a long-lived host terminal or background tool session, substituting both absolute paths. Use
+in a long-lived interactive terminal (PTY), substituting both absolute paths. Use
 the host’s normal permission flow for local server and browser access when required.
 
 ```sh
 node "/absolute/plugin/root/workflow-map/serve.mjs" --repo "/absolute/target/repo" --port 0 --open
 ```
 
-On macOS, `--open` opens the paired browser locally and keeps the key out of the tool log.
-Keep the viewer running while the person uses it. For terminal-only use, the person can
+Keep the terminal handle. On macOS, `--open` asks the default browser to open the private
+link. Wait for **Browser paired. Connection live.** in this viewer's output before reporting a
+live connection. **No runs yet** is a successful result. A request to view the map ends there.
+Team setup, audits and delegation require a separate request to start work.
+
+If only the browser-open request is confirmed, report that pairing is pending. Keep the
+same viewer running. Type `r` then Return in its terminal to reopen its link. If the person
+is looking at an unpaired tab, they can type `c` then Return in that terminal and paste
+the private link into the tab's address bar. A paired tab reporting **Project daemon
+unavailable** already has its credentials. Check the selected daemon and let the tab reconnect.
+For terminal-only use, the person can
 omit `--open` in their own terminal and open the printed link on that same Mac. Keep the
 pairing link private. If Node is missing, identify it as the prerequisite (Node 24 is tested).
 If the bundled server is missing, check the ACP plugin version and refresh to 0.2.6 or later.
 
-For a preview with no daemon, choose **Explore example**. For a live request, attach to
-the project’s existing ACP daemon or use the managed startup and host-session procedure
-below. A connected project with no runs shows an empty map until a task starts. Opening
-the map does not delegate work or approve a decision.
+Choose **Explore example** for a browser-only replay.
 
 ## Choose a workflow
 

@@ -1,5 +1,13 @@
 # Free preview verification
 
+## November 29 host plugin 0.2.7
+
+The packaged viewer passed 46 Node tests. On macOS, the default browser followed the
+private launch link and opened an authenticated stream to a disposable managed daemon.
+WebKit displayed the first recorded run and recovered from a daemon interruption in the
+same tab. A second open request required a newly paired browser before the terminal
+reported success. Verification used local fixtures and required no provider calls.
+
 ## November 29 host plugin 0.2.6
 
 On an Apple Silicon Mac running macOS 27.2.1, fresh profiles in Claude Code 2.1.330 and

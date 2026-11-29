@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "acp",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Coordinate workers from Claude Code or Codex and open the local workflow map to see their messages, checks and approvals.",
   "author": {
     "name": "Vlad"

@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { projectWorkflow } from './projection.mjs';
 import { reportedModels } from './reported-models.mjs';
@@ -99,6 +100,7 @@ export async function createWorkflowServer({
   stateDir,
   port = 4381,
   key = randomBytes(32).toString('base64url'),
+  onBrowserSnapshot,
 }) {
   const root = await realpath(
     execFileSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], {
@@ -133,6 +135,7 @@ export async function createWorkflowServer({
     modelCache = new Map();
   const socketPath = path.join(actualState, 'acp.sock');
   let host;
+  let sessionsBeforeOpen;
   function publish(targets = clients) {
     const runs = projectedRuns;
     const payload = JSON.stringify({ repo: path.basename(root), connection, updatedAt, runs });
@@ -140,6 +143,7 @@ export async function createWorkflowServer({
       if (client.writableLength > 1024 * 1024) client.destroy();
       else client.write(`data: ${payload}\n\n`);
     }
+    if (clients.size && !sessionsBeforeOpen) onBrowserSnapshot?.(connection, runs.length);
   }
   function mergeEvents(incoming) {
     const map = new Map(events.map((e) => [`${e.runId}:${e.seq}`, e]));
@@ -336,6 +340,8 @@ export async function createWorkflowServer({
         (req.headers.origin && !sameOrigin(req))
       )
         return reply(res, 403, { error: 'forbidden' });
+      if (req.method === 'GET' && url.pathname === '/api/session')
+        return reply(res, 200, { paired: true });
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream',
@@ -343,6 +349,8 @@ export async function createWorkflowServer({
           Connection: 'keep-alive',
         });
         clients.add(res);
+        if (sessionsBeforeOpen && !sessionsBeforeOpen.has(url.searchParams.get('token')))
+          sessionsBeforeOpen = undefined;
         req.on('close', () => clients.delete(res));
         publish([res]);
         return;
@@ -562,6 +570,10 @@ export async function createWorkflowServer({
   }, 15000);
   return {
     url: `http://${host}/#key=${key}`,
+    waitForNewBrowser() {
+      // Tabs from an earlier launch can still receive snapshots or reconnect their streams.
+      sessionsBeforeOpen = new Set(sessions.values());
+    },
     close: async () => {
       stopped = true;
       clearTimeout(retry);
@@ -598,15 +610,53 @@ export async function runWorkflowMap(args) {
     }
     if (openBrowser && process.platform !== 'darwin')
       throw new Error('--open requires macOS. Run without --open in a local terminal to get the pairing link.');
-    const server = await createWorkflowServer({ repo, stateDir, port });
+    let lastStatus;
+    function reportBrowserSnapshot(connection, count) {
+      const status = connection === 'live'
+        ? `Browser paired. Connection live. ${count ? 'Runs available.' : 'No runs yet.'}`
+        : connection === 'offline' ? 'Browser paired. Project daemon unavailable. Retrying.'
+          : 'Browser paired. Connecting to the project daemon.';
+      if (status !== lastStatus) console.log(status);
+      lastStatus = status;
+    }
+    const server = await createWorkflowServer({
+      repo, stateDir, port, onBrowserSnapshot: openBrowser ? reportBrowserSnapshot : undefined,
+    });
     if (openBrowser) {
-      try {
-        execFileSync('/usr/bin/open', [server.url], { stdio: 'ignore', timeout: 10000 });
-      } catch {
-        await server.close();
-        throw new Error('Unable to open the browser. Run without --open in a local terminal to get the pairing link.');
+      const reopen = () => {
+        server.waitForNewBrowser();
+        try {
+          execFileSync('/usr/bin/open', [server.url], { stdio: 'ignore', timeout: 10000 });
+          console.log('Browser open requested. Waiting for a paired browser connection.');
+          lastStatus = undefined;
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      console.log('Keep this viewer terminal open. Type r then Return to reopen the map, or c then Return to copy its private link.');
+      const controls = createInterface({ input: process.stdin, terminal: false });
+      controls.on('line', (line) => {
+        const command = line.trim().toLowerCase();
+        if (command === 'r' && !reopen())
+          console.error('Browser open failed. Type c then Return to copy the private link.');
+        if (command === 'c') {
+          try {
+            execFileSync('/usr/bin/pbcopy', [], { input: server.url, stdio: ['pipe', 'ignore', 'ignore'], timeout: 5000 });
+            console.log('Private launch link copied. Paste it into the address bar of the tab you want to pair.');
+          } catch {
+            console.error('Clipboard unavailable. Type r then Return to reopen the map.');
+          }
+        }
+      });
+      if (!reopen()) {
+        if (!process.stdin.isTTY) {
+          controls.close();
+          await server.close();
+          throw new Error('Browser open failed. Run without --open in your own terminal to get the private link.');
+        }
+        console.error('Browser open failed. Type c then Return to copy the private link.');
       }
-      console.log('Workflow map opened in your browser. Keep this process running while viewing the map.');
     } else {
       console.log(server.url);
     }
