@@ -15,15 +15,21 @@ An already running daemon continues using its original executable until restarte
 
 ## Start
 
-Use a local Git repository, Node.js 25.2.1 (the version used for the recorded source tests), and a
-compatible ACP runtime. Start or attach to the repository's existing ACP daemon using its normal
-workflow. From the plugin checkout, run:
+With ACP host plugin 0.2.6 or later and Node.js (tested with Node 24), open your project
+in Claude Code and type `/acp:acp map`, or tell Codex **“Use ACP to open the live workflow
+map for this repo.”** The installed skill starts its bundled viewer. The Mac opens the
+paired page in your default browser.
+
+From an **acp-plugin source checkout**, the following command also works with 0.2.5:
 
 ```sh
 node workflow-map/serve.mjs --repo /absolute/path/to/repository
 ```
 
-Open the exact URL printed by the server in a local browser. The URL contains a pairing secret;
+Open the exact URL printed by the server on that Mac. With 0.2.6 or later you can append
+`--port 0 --open` to choose a free port and open the browser automatically. For live data,
+point the viewer at the same Git project as the running ACP daemon. Choose **Explore example**
+to use the preview when the daemon is offline. The URL contains a pairing secret;
 keep it private. `--state-dir /absolute/path` selects a non-default ACP state directory and
 `--port 0` chooses an available loopback port. Stop the viewer with Ctrl-C; it does not stop the
 daemon. The server checks the daemon's repository and state directory before presenting its data.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectWorkflow } from '../projection.mjs';
+import { projectWorkflow } from '../../plugins/acp/workflow-map/projection.mjs';
 
 test('older snapshots recover agent relationships only from bounded matching creation events', () => {
   const runs = [{ runId: 'r', lastSeq: 4 }, { runId: 'other', lastSeq: 9 }, { runId: 'unbounded' }];

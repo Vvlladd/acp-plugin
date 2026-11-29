@@ -1,5 +1,14 @@
 # Free preview verification
 
+## November 29 host plugin 0.2.6
+
+On an Apple Silicon Mac running macOS 27.2.1, fresh profiles in Claude Code 2.1.330 and
+Codex CLI 0.171.0-alpha.13 each installed the viewer inside the plugin cache. From an
+unrelated Git project, both installed servers paired over loopback and streamed live
+status from the checksum-verified November runtime. With the daemon offline, WebKit
+loaded the installed page and clicking **Explore example** rendered the graph. The
+checks used Node 24.22.3. They required no provider calls. Second-machine verification is still open. [Launch and update instructions](INSTALLATION.md#open-the-browser-preview)
+
 ## November 23 Apple Silicon release
 
 On macOS 27.2.1, the installer downloaded the public November ZIP anonymously, verified its

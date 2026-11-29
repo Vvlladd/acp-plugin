@@ -6,12 +6,12 @@ submit to a directory, start a provider or approve a Git integration gate.
 
 ## Plugin release
 
-1. Review every file in `package-inventory.json`. Keep the skill, command, metadata, original
+1. Review every file in `package-inventory.json`. Keep the skill, command, browser map, metadata, original
    documentation, explicit installer and MIT notices only. Inspect the diff for private source, paths, credentials,
    research, runtime state or unrelated artifacts; the checker is not a complete secret scanner.
 2. Keep the portable, Claude and Codex identity versions and Claude catalog entry aligned.
    Record the shared skill version separately. Update compatibility and release status honestly.
-3. Run the package checker, both Claude manifest validations and `git diff --check`. Render
+3. Run the package checker, the workflow-map tests, both Claude manifest validations and `git diff --check`. Render
    and visually inspect changed Mermaid blocks. Confirm both host catalogs resolve their package.
 4. In an explicitly chosen test host, verify discovery in a fresh conversation and a disposable
    workflow with the intended runtime. Do not replace a maintainer's existing setup by accident.

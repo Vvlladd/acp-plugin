@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { reviewGate } from '../gate-review.mjs';
+import { reviewGate } from '../../plugins/acp/workflow-map/gate-review.mjs';
 
 const runId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const gateId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -108,7 +108,7 @@ test('plan, escalation and unknown decisions expose supported actions', async ()
 });
 
 test('Claude versions come only from a linked attempt’s bounded initialization header', async () => {
-  const { reportedModels } = await import('../reported-models.mjs');
+  const { reportedModels } = await import('../../plugins/acp/workflow-map/reported-models.mjs');
   const f = await fixture();
   try {
     const dir = path.join(f.root, 'runs', runId.replaceAll('-', ''), 'attempts', attemptId.replaceAll('-', ''));

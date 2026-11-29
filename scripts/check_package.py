@@ -159,13 +159,12 @@ def main():
             f"Inventory mismatch: extra={sorted(actual-set(names))}, missing={sorted(set(names)-actual)}")
 
     viewer = {
-        "README.md", "serve.mjs", "projection.mjs", "gate-review.mjs", "reported-models.mjs",
+        "serve.mjs", "projection.mjs", "gate-review.mjs", "reported-models.mjs",
         "public/app.js", "public/index.html", "public/style.css", "public/workflow-ui.mjs",
-        "test/browser-decisions.test.mjs", "test/gate-review.test.mjs",
-        "test/projection.test.mjs", "test/server.test.mjs",
     }
-    require({n.removeprefix("workflow-map/") for n in actual if n.startswith("workflow-map/")} == viewer,
-            "Unexpected workflow-map files; review and update the explicit viewer inventory")
+    prefix = "plugins/acp/workflow-map/"
+    require({n.removeprefix(prefix) for n in actual if n.startswith(prefix)} == viewer,
+            "Installed plugin must include the viewer server and its browser assets")
 
     plugin = ROOT / "plugins/acp"
     portable = read_json("plugins/acp/plugin.json")

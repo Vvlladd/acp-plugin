@@ -9,7 +9,7 @@ MIT permits use, modification and redistribution, including commercial use, whil
 retention of its notice. Dependencies retain their own licenses and binary packages carry their
 notices. See [LICENSE](../LICENSE), [runtime terms](RUNTIME-TERMS.md) and the core's license.
 
-A marketplace installs instructions, not a Rust runtime. Most users install the compiled
+The marketplace installs the host skill and local browser map. Most users install the compiled
 CLI/helper package; contributors can [build the public source](https://github.com/Vvlladd/acp-core/blob/main/docs/INSTALLATION.md).
 No paid ACP plan or Mac app is required for the local core workflow. Model usage uses the user's
 provider allowance and is not included with an MIT license.

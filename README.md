@@ -6,7 +6,7 @@ the task worktree from the exact change approved for that run.
 
 **Free and MIT:** this repository supplies the host plugin and installer. The
 [Rust core and matching Swift analyzer](https://github.com/Vvlladd/acp-core) are also public under
-MIT. The skill needs the installed daemon. The optional Mac app remains private and is not
+MIT. Live runs need the installed daemon. The optional Mac app remains private and is not
 required. Provider access and usage come from your own accounts.
 
 **Release status:** the free compiled daemon/helper is available as an
@@ -20,8 +20,17 @@ macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLA
 [Contribute](CONTRIBUTING.md) · [License scope](docs/DISTRIBUTION.md) ·
 [Final verification](docs/FINAL-VERIFICATION.md)
 
-The November preview supports worker transcripts and per-run lead decisions. Start the
-optional browser map from this repository to follow a task. [Workflow map guide](workflow-map/README.md)
+## Open the local workflow map
+
+In your project’s Codex chat, say **“Use ACP to open the live workflow map for this repo.”**
+In Claude Code, type **`/acp:acp map`**. On macOS the host opens a paired page in your
+browser. The page shows the lead, builders, messages and decisions for that repository.
+Choose **Explore example** to try it before starting a task.
+
+The viewer is bundled with host plugin **0.2.6 and later** and runs with Node.js (tested
+with Node 24). For a checkout of 0.2.5 you can also run the viewer from the plugin
+repository. [Update an existing plugin](docs/INSTALLATION.md#update-rollback-and-uninstall) ·
+[Launch commands and troubleshooting](workflow-map/README.md#start)
 
 [![Example workflow map showing a completed builder and a pending human integration decision](docs/media/workflow-map.png)](docs/media/workflow-map.mp4)
 
@@ -94,7 +103,7 @@ features are described separately in the [roadmap](ROADMAP.md).
 
 ### HLD — three pieces, one local task
 
-The marketplace supplies instructions; a separate binary package supplies the runtime. The Mac
+The marketplace supplies the host skill and browser map. A separate binary package supplies the runtime. The Mac
 app is another client of that runtime. A task link does not transfer the host's complete chat.
 
 ```mermaid
@@ -201,9 +210,10 @@ acp-plugin/
 │   ├── .codex-plugin/plugin.json    # Codex compatibility metadata
 │   ├── skills/acp-control-plane/SKILL.md
 │   ├── commands/acp.md
+│   ├── workflow-map/                # Viewer server and browser assets
 │   └── LICENSE                     # Retained when a host copies the plugin
 ├── docs/                            # Install, compatibility and release guidance
-├── workflow-map/                    # Optional local browser viewer and tests
+├── workflow-map/                    # Source-checkout launcher, documentation and viewer tests
 ├── scripts/install-runtime.sh       # Explicit download + checksum-verified install
 ├── scripts/check_package.py         # Local package checks; no downloads
 ├── CONTRIBUTING.md
