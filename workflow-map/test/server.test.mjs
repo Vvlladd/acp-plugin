@@ -11,7 +11,7 @@ import { createWorkflowServer } from '../serve.mjs';
 const runId = '11111111-1111-4111-8111-111111111111',
   gateId = '22222222-2222-4222-8222-222222222222',
   agentId = '33333333-3333-4333-8333-333333333333';
-async function fixture({ wrongRepo = false } = {}) {
+async function fixture({ wrongRepo = false, onBrowserSnapshot } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'workflow-test-'));
   const repo = path.join(dir, 'repo'),
     state = path.join(dir, 'state');
@@ -90,7 +90,7 @@ async function fixture({ wrongRepo = false } = {}) {
     });
   });
   await new Promise((resolve) => daemon.listen(path.join(state, 'acp.sock'), resolve));
-  const app = await createWorkflowServer({ repo, stateDir: state, port: 0, key: 'test-secret' });
+  const app = await createWorkflowServer({ repo, stateDir: state, port: 0, key: 'test-secret', onBrowserSnapshot });
   const origin = app.url.split('/#')[0];
   async function request(url, options = {}) {
     return fetch(origin + url, options);
@@ -117,6 +117,7 @@ async function fixture({ wrongRepo = false } = {}) {
     request,
     pair,
     ready,
+    waitForNewBrowser: app.waitForNewBrowser,
     origin,
     calls,
     state,
@@ -241,6 +242,45 @@ test('authenticated stream tracks status changes and rejects cross-origin and un
   assert.match(received, /Changed/);
   assert.match(received, /New run/);
   controller.abort();
+});
+test('the browser can check its paired session while the project daemon is unavailable', async (t) => {
+  const f = await fixture({ wrongRepo: true });
+  t.after(() => f.close());
+  const session = await f.pair();
+  const check = (token, origin = f.origin) => f.request('/api/session', {
+    headers: { authorization: `Bearer ${token}`, origin },
+  });
+  assert.equal((await check('expired')).status, 403);
+  assert.equal((await check(session.streamToken)).status, 403);
+  assert.equal((await check(session.token, 'http://example.invalid')).status, 403);
+  const paired = await check(session.token);
+  assert.equal(paired.status, 200);
+  assert.deepEqual(await paired.json(), { paired: true });
+});
+test('reopening waits for a newly paired browser even while an older tab is live', async t => {
+  const reports = [];
+  const f = await fixture({ onBrowserSnapshot: status => reports.push(status) });
+  t.after(() => f.close());
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  async function subscribe(session) {
+    const response = await f.request(`/api/events?token=${session.streamToken}`, { signal: controller.signal });
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    await reader.read();
+    return reader;
+  }
+  const old = await f.pair();
+  await f.ready(old);
+  const reader = await subscribe(old);
+  assert.deepEqual(reports, ['live']);
+  f.waitForNewBrowser();
+  f.notify({ runId, seq: 2, kind: 'run.status' });
+  await reader.read();
+  await subscribe(old);
+  assert.deepEqual(reports, ['live']);
+  await subscribe(await f.pair());
+  assert.deepEqual(reports, ['live', 'live']);
 });
 test('gate actions require current scope and explicit same-origin human request', async (t) => {
   const f = await fixture();

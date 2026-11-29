@@ -17,8 +17,8 @@ An already running daemon continues using its original executable until restarte
 
 With ACP host plugin 0.2.6 or later and Node.js (tested with Node 24), open your project
 in Claude Code and type `/acp:acp map`, or tell Codex **“Use ACP to open the live workflow
-map for this repo.”** The installed skill starts its bundled viewer. The Mac opens the
-paired page in your default browser.
+map for this repo.”** The host attaches to the repository's daemon or starts it, then
+opens the bundled viewer. An explicit example or preview can run with the daemon offline.
 
 From an **acp-plugin source checkout**, the following command also works with 0.2.5:
 
@@ -33,6 +33,12 @@ to use the preview when the daemon is offline. The URL contains a pairing secret
 keep it private. `--state-dir /absolute/path` selects a non-default ACP state directory and
 `--port 0` chooses an available loopback port. Stop the viewer with Ctrl-C; it does not stop the
 daemon. The server checks the daemon's repository and state directory before presenting its data.
+
+With plugin 0.2.7 or later, the `--open` terminal reports when a
+browser actually pairs and whether the daemon is live. **No runs yet** means the project is
+connected and idle. If the wrong tab opened, type `r` then Return in that terminal to reopen
+the same viewer, or `c` then Return to copy its private link and paste it into the intended tab.
+**Project daemon unavailable** means pairing succeeded. The tab reconnects when the daemon returns.
 
 The server binds to `127.0.0.1`. Pairing grants access to the selected repository's local workflow
 and decision interface, so do not share the pairing URL or expose the server through a proxy.

@@ -46,6 +46,7 @@
     "tests/test_retention_contract.py",
     "workflow-map/README.md",
     "workflow-map/serve.mjs",
+    "workflow-map/test/browser-connection.test.mjs",
     "workflow-map/test/browser-decisions.test.mjs",
     "workflow-map/test/gate-review.test.mjs",
     "workflow-map/test/installed-preview.test.mjs",
