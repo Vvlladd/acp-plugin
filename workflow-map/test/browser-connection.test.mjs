@@ -10,6 +10,8 @@ const session = { token: 'decision-fixture', streamToken: 'stream-fixture' };
 function element() {
   return {
     children: [], dataset: {}, style: {},
+    showModal() { this.open = true; },
+    close() { this.open = false; },
     classList: { toggle() {} },
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; },
@@ -18,8 +20,16 @@ function element() {
   };
 }
 
+function button(node, key) {
+  if (node.dataset.pickerKey === key) return node;
+  for (const child of node.children) {
+    const found = button(child, key);
+    if (found) return found;
+  }
+}
+
 // Exercise the shipped module's boot, fetch, EventSource callbacks and DOM rendering.
-async function openTab(t, { hash = '', stored, responseStatus = 200 } = {}) {
+async function openTab(t, { hash = '', stored, responseStatus = 200, api } = {}) {
   const ids = new Map(Array.from(html.matchAll(/id="([^"]+)"/g), match => [match[1], element()]));
   const get = id => ids.get(id);
   const requests = [];
@@ -40,13 +50,14 @@ async function openTab(t, { hash = '', stored, responseStatus = 200 } = {}) {
     },
     fetch: async (url, options) => {
       requests.push({ url, ...options });
+      if (api && url.startsWith('/api/runs/')) return api(url, options);
       return Response.json(options.method === 'POST' ? session : {}, { status: reply.status });
     },
     EventSource: class {
       constructor(url) { this.url = url; streams.push(this); }
       close() { this.closed = true; }
-      snapshot(connection, runs = [], updatedAt = null) {
-        this.onmessage({ data: JSON.stringify({ repo: 'fixture', connection, runs, updatedAt }) });
+      snapshot(connection, runs = [], updatedAt = null, history) {
+        this.onmessage({ data: JSON.stringify({ repo: 'fixture', connection, runs, updatedAt, history }) });
       }
     },
     ResizeObserver: class { observe() {} },
@@ -84,6 +95,98 @@ test('a rejected launch key shows pairing recovery and is removed from the addre
   assert.match(get('emptyText').textContent, /link/i);
   assert.equal(streams.length, 0);
   assert.equal(storage.size, 0);
+});
+
+test('a launch selects the delegated run when it arrives and respects later navigation', async t => {
+  const { get, streams, location, requests } = await openTab(t, { hash: '#key=fixture&run=new' });
+  assert.equal(location.hash, '');
+  assert.deepEqual(JSON.parse(requests[0].body), { key: 'fixture' });
+  const runs = ['old', 'new'].map(id => ({
+    id, title: id, nodes: [{ id: 'run:' + id, kind: 'run', title: id }],
+    status: 'running', edges: [], activity: [],
+  }));
+  streams[0].snapshot('live', runs.slice(0, 1));
+  streams[0].snapshot('live', runs);
+  assert.equal(get('runs').value, 'new');
+  assert.equal(get('nodes').children[0].dataset.nodeId, 'run:new');
+  get('runs').onclick();
+  assert.equal(get('runPicker').open, true);
+  button(get('runList'), 'open-old').onclick();
+  assert.equal(get('runPicker').open, false);
+  streams[0].snapshot('live', runs);
+  assert.equal(get('runs').value, 'old');
+});
+
+test('the shipped picker groups duplicate titles and lets a person search, inspect, archive and restore one child', async t => {
+  const { get, streams, requests } = await openTab(t, {
+    stored: JSON.stringify(session),
+    api: (_url, options) => Response.json(JSON.parse(options.body)),
+  });
+  const runs = ['plan', 'child', 'rerun'].map(id => ({
+    id, title: 'Same title', status: 'completed', nodes: [{id:'run:'+id, kind:'run', title:id}],
+    edges: [], activity: [],
+  }));
+  runs[1].planParentId = 'plan';
+  runs[1].planItemId = 'ios.1';
+  runs[1].attemptCount = 1;
+  runs[1].nodes.push({id:'attempt:abc', kind:'attempt', title:'Build', status:'failed', details:[]});
+  streams[0].snapshot('live', runs, null, runs);
+  get('runs').onclick();
+  const list = get('runList');
+  assert.equal(list.children.length, 2);
+  assert.equal(button(list, 'open-child'), undefined);
+  button(list, 'group-plan').onclick();
+  assert.ok(button(list, 'open-child'));
+  get('runSearch').value = 'ios.1';
+  get('runSearch').oninput();
+  assert.equal(list.children.length, 1);
+  button(list, 'attempts-child').onclick();
+  button(list, 'attempt:abc').onclick();
+  assert.equal(get('runs').value, 'child');
+  assert.equal(get('inspect').children[1].textContent, 'Build');
+  get('runs').onclick();
+  await button(list, 'archive-child').onclick();
+  assert.equal(button(list, 'open-child'), undefined);
+  get('filterArchived').onclick();
+  assert.ok(button(list, 'open-child'));
+  await button(list, 'archive-child').onclick();
+  assert.deepEqual(requests.map(r => [r.url, JSON.parse(r.body)]), [
+    ['/api/runs/child/archive', {archived:true}], ['/api/runs/child/archive', {archived:false}],
+  ]);
+  get('filterHistory').onclick();
+  assert.ok(button(list, 'open-child'));
+});
+
+test('a requested historical graph loads on demand and refreshes across a sequence change', async t => {
+  const recent = { id:'recent', title:'Recent', nodes:[], edges:[], activity:[] };
+  let older = { id:'older', title:'Earlier', lastSeq:2 };
+  const { get, streams, requests } = await openTab(t, {
+    hash:'#key=fixture&run=older',
+    api: () => Response.json({ ...older, nodes:[{id:'run:older', kind:'run', title:older.title}], edges:[], activity:[] }),
+  });
+  const snapshot = () => streams[0].snapshot('live', [recent], null, [recent, older]);
+  snapshot();
+  await nextTurn();
+  assert.equal(get('runs').value, 'older');
+  assert.equal(get('nodes').children[0].dataset.nodeId, 'run:older');
+  snapshot();
+  assert.equal(requests.length, 2);
+  older = { ...older, lastSeq:3, title:'Changed' };
+  snapshot();
+  await nextTurn();
+  assert.equal(requests.length, 3);
+  assert.equal(requests.at(-1).url, '/api/runs/older/history');
+  assert.match(get('runs').textContent, /Changed/);
+  older = { ...older, hostDelivery:{ disposition:'recorded', stale:true, checksPassed:false },
+    nextAction:'You · record fresh host evidence for the changed run' };
+  snapshot();
+  await nextTurn();
+  assert.equal(requests.length, 4, 'historical evidence refreshes even without a sequence change');
+  get('runs').onclick();
+  const labels = button(get('runList'), 'open-older').children.map(child => child.textContent).join(' ');
+  assert.match(labels, /Historical host evidence/);
+  assert.match(labels, /fresh host evidence/);
+  assert.doesNotMatch(labels, /checks passed|decide closure/);
 });
 
 test('one paired tab renders offline, live idle, the first run and dated recovery', async t => {

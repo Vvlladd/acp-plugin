@@ -47,6 +47,40 @@ export function statusLabel(status) {
   return String(status || "unknown").replaceAll("_", " ");
 }
 
+export function runLabel(row) {
+  const delivery = row.hostDelivery;
+  if (delivery?.stale) return "Historical host evidence";
+  if (delivery?.disposition === "superseded") return "Superseded";
+  if (delivery?.disposition === "delivered") return "Delivered on host";
+  if (delivery) return "Host evidence recorded";
+  return statusLabel(row.status);
+}
+
+export function runGroups(rows, filter, search) {
+  const words = search.toLowerCase().trim().split(/\s+/);
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const groups = new Map();
+  for (const row of rows) {
+    const terminal = ["completed", "integrated", "failed", "cancelled", "done", "externally_closed"].includes(row.status);
+    // A newly pending decision must surface even if this row was archived earlier.
+    const visible = filter === "archived" ? row.archived
+      : filter === "active" ? row.pendingGate || (!row.archived && !terminal)
+      : filter === "history" ? terminal && !row.archived
+      : !row.archived || row.pendingGate;
+    if (!visible) continue;
+    const parent = byId.get(row.planParentId);
+    const root = parent && !parent.planParentId ? parent : row;
+    const text = [row.id, row.title, row.planItemId, row.createdAt, row.status, runLabel(row),
+      row.nextAction, row.hostDelivery?.deliveredSha, root.id, root.title].join(" ").toLowerCase();
+    if (!words.every(word => text.includes(word))) continue;
+    if (!groups.has(root.id)) groups.set(root.id, { root, matchesRoot: false, children: [] });
+    const group = groups.get(root.id);
+    if (root === row) group.matchesRoot = true;
+    else group.children.push(row);
+  }
+  return [...groups.values()];
+}
+
 // Kahn ordering uses only recorded edges. Stage and ID make independent branches stable.
 export function orderWorkflow(nodes, edges) {
   const stages = { run: 0, agent: 1, delegation: 1, attempt: 2, gate: 3 };

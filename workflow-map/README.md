@@ -15,6 +15,12 @@ An already running daemon continues using its original executable until restarte
 
 ## Start
 
+The 0.2.8 skill opens the map after ACP accepts delegated work on macOS.
+Say **no preview** to opt out. A new viewer uses `--port 0 --auto-open --run-id <UUID>`
+to select the submitted run. It exits after 90 seconds without a connected tab, including
+when pairing never finishes. Explicit `--open` viewers stay available until stopped.
+The older 0.2.7 skill uses the manual request below.
+
 With ACP host plugin 0.2.6 or later and Node.js (tested with Node 24), open your project
 in Claude Code and type `/acp:acp map`, or tell Codex **“Use ACP to open the live workflow
 map for this repo.”** The host attaches to the repository's daemon or starts it, then
@@ -46,6 +52,36 @@ Opening a worker conversation may display sensitive user or worker text in the p
 Human approval is the default. On a compatible runtime, lead authority requires explicit per-run
 human confirmation; escalations remain human decisions. A native access request stays paused when
 the runtime cannot verify a grant for that worker.
+
+## Find a run in the updated source viewer
+
+Open **Runs** above the canvas. Expand a plan to see its work items, then expand
+a run's attempts to inspect a particular result. Repeated titles keep separate IDs.
+Search by title, plan item, ID, ISO date or host commit. Search keeps matching
+children under their parent. The parent can remain visible for context even when
+the parent itself is outside the filter.
+
+- **Active** includes blocked work and pending decisions. **History** lists finished
+  work, including external closure. **All** combines them.
+- **Archive** hides one row in this project's viewer. Its pending decisions still
+  appear under All and Active. Use **Archived → Restore** to undo the choice.
+  This leaves daemon history, supervision, resumability and files unchanged.
+  A selected graph can remain open after its row is archived.
+- A host delivery label describes evidence reported for the displayed revision.
+  A failed worker attempt stays failed. Human closure, remaining QA or merge work
+  and an ACP integration decision are separate records. When the daemon marks
+  earlier evidence historical, record fresh evidence for the changed run.
+
+The viewer stores empty archive markers under `~/.acp/workflow-map-archive`, scoped
+to the resolved repository and ACP state directory. A new local port reuses them.
+Other open viewers pick up changes on refresh. The daemon never receives archive
+or restore requests.
+
+The updated core reports plan membership and host delivery directly. Older daemons
+can group children only when recent events identify the relationship unambiguously.
+Within an available daemon snapshot the picker indexes up to 2,000 runs and reports
+omissions. It streams up to 100 graphs and loads an older selected graph on demand.
+Very large snapshots and individual graphs remain subject to the viewer's size limits.
 
 ## Verify
 

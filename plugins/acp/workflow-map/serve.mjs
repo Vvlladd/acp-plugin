@@ -1,6 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
-import { realpath, readFile } from 'node:fs/promises';
+import { mkdir, readdir, realpath, readFile, rmdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -101,7 +101,12 @@ export async function createWorkflowServer({
   port = 4381,
   key = randomBytes(32).toString('base64url'),
   onBrowserSnapshot,
+  initialRun,
+  idleMs = 0,
+  onIdle,
+  archiveRoot = path.join(homedir(), '.acp', 'workflow-map-archive'),
 }) {
+  if (initialRun !== undefined && !UUID.test(initialRun)) throw new Error('invalid run ID');
   const root = await realpath(
     execFileSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], {
       encoding: 'utf8',
@@ -114,10 +119,19 @@ export async function createWorkflowServer({
       path.join(homedir(), '.acp', createHash('sha256').update(root).digest('hex').slice(0, 16)),
   );
   const actualState = await realpath(chosenState).catch(() => chosenState);
+  // Empty, per-run preference markers survive a new viewer port. They are
+  // independent of daemon events and never refer to a worktree or its contents.
+  const projectKey = createHash('sha256').update(JSON.stringify([root, actualState])).digest('hex');
+  const archiveDir = path.join(archiveRoot, projectKey);
   let rpc = null,
     socketClient = null,
     snapshot = null,
     projectedRuns = [],
+    history = [],
+    historyOmitted = 0,
+    archived = new Set(),
+    archiveAvailable = true,
+    reported = new Map(),
     events = [],
     connection = 'connecting',
     updatedAt = null,
@@ -134,11 +148,36 @@ export async function createWorkflowServer({
     sessions = new Map(),
     modelCache = new Map();
   const socketPath = path.join(actualState, 'acp.sock');
+  async function readArchive() {
+    try {
+      const names = await readdir(archiveDir, { withFileTypes: true });
+      archived = new Set(names.filter(entry => entry.isDirectory() && UUID.test(entry.name)).map(entry => entry.name));
+      archiveAvailable = true;
+    } catch (error) {
+      archived = new Set();
+      archiveAvailable = error.code === 'ENOENT';
+    }
+  }
   let host;
   let sessionsBeforeOpen;
+  // Only automatic previews expire. Count connected tabs, including a tab
+  // waiting for the daemon to reconnect. Pairing alone leaves the deadline set.
+  let idleTimer;
+  function updateIdleDeadline() {
+    clearTimeout(idleTimer);
+    if (idleMs && !stopped && !clients.size) {
+      idleTimer = setTimeout(() => {
+        void close();
+        onIdle?.();
+      }, idleMs);
+    }
+  }
   function publish(targets = clients) {
     const runs = projectedRuns;
-    const payload = JSON.stringify({ repo: path.basename(root), connection, updatedAt, runs });
+    const payload = JSON.stringify({
+      repo: path.basename(root), connection, updatedAt, runs, historyOmitted, archiveAvailable,
+      history: history.map(item => ({ ...item, archived: archived.has(item.id) })),
+    });
     for (const client of targets) {
       if (client.writableLength > 1024 * 1024) client.destroy();
       else client.write(`data: ${payload}\n\n`);
@@ -173,11 +212,15 @@ export async function createWorkflowServer({
       )
         throw new Error('invalid snapshot');
       const modelIds = await reportedModels(value, actualState, modelCache);
+      await readArchive();
       if (rpc !== current || stopped) throw new Error('connection changed');
       const projected = projectWorkflow(value, [...events, ...value.events], modelIds);
       if (!projected || !Array.isArray(projected.runs)) throw new Error('invalid projection');
       snapshot = value;
+      reported = modelIds;
       projectedRuns = projected.runs;
+      history = projected.history;
+      historyOmitted = projected.historyOmitted;
       mergeEvents(value.events);
       baseline = false;
       for (const [id, state] of decisions) {
@@ -349,11 +392,42 @@ export async function createWorkflowServer({
           Connection: 'keep-alive',
         });
         clients.add(res);
+        updateIdleDeadline();
         if (sessionsBeforeOpen && !sessionsBeforeOpen.has(url.searchParams.get('token')))
           sessionsBeforeOpen = undefined;
-        req.on('close', () => clients.delete(res));
+        res.once('close', () => {
+          clients.delete(res);
+          updateIdleDeadline();
+        });
         publish([res]);
         return;
+      }
+      const historyRoute = /^\/api\/runs\/([0-9a-f-]+)\/(history|archive)$/i.exec(url.pathname);
+      if (historyRoute && UUID.test(historyRoute[1])) {
+        const [, id, action] = historyRoute;
+        if (!snapshot || !history.some(row => row.id === id))
+          return reply(res, 404, { error: 'Run unavailable in this viewer.' });
+        if (action === 'history' && req.method === 'GET') {
+          const graph = projectWorkflow(snapshot, events, reported, id).runs[0];
+          return reply(res, 200, graph);
+        }
+        if (action !== 'archive' || req.method !== 'POST' || !sameOrigin(req))
+          return reply(res, 403, { error: 'forbidden' });
+        let input;
+        try { input = await body(req); } catch { return reply(res, 400, { error: 'invalid request' }); }
+        if (Object.keys(input).length !== 1 || typeof input.archived !== 'boolean')
+          return reply(res, 400, { error: 'Expected an archive choice.' });
+        const marker = path.join(archiveDir, id);
+        try {
+          if (input.archived) await mkdir(marker, { recursive: true, mode: 0o700 });
+          else await rmdir(marker).catch(error => { if (error.code !== 'ENOENT') throw error; });
+          await readArchive();
+          publish();
+          if (!archiveAvailable || archived.has(id) !== input.archived) throw new Error('changed');
+          return reply(res, 200, { archived: input.archived });
+        } catch {
+          return reply(res, 503, { error: 'Could not save the local archive choice. Check viewer preferences and retry.' });
+        }
       }
       // Conversations and authority changes use the decision credential, never the SSE token.
       const runRoute = /^\/api\/runs\/([0-9a-f-]+)\/(authorize-lead|transcript)$/i.exec(url.pathname);
@@ -568,21 +642,26 @@ export async function createWorkflowServer({
   periodic = setInterval(() => {
     if (rpc) scheduleRefresh();
   }, 15000);
+  updateIdleDeadline();
+  async function close() {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(idleTimer);
+    clearTimeout(retry);
+    clearTimeout(refreshTimer);
+    clearInterval(periodic);
+    socketClient?.socket.destroy();
+    for (const c of clients) c.destroy();
+    await new Promise((resolve) => server.close(resolve));
+  }
   return {
-    url: `http://${host}/#key=${key}`,
+    url: `http://${host}/#key=${key}` + (initialRun ? `&run=${initialRun}` : ''),
     waitForNewBrowser() {
       // Tabs from an earlier launch can still receive snapshots or reconnect their streams.
       sessionsBeforeOpen = new Set(sessions.values());
+      updateIdleDeadline();
     },
-    close: async () => {
-      stopped = true;
-      clearTimeout(retry);
-      clearTimeout(refreshTimer);
-      clearInterval(periodic);
-      socketClient?.socket.destroy();
-      for (const c of clients) c.destroy();
-      await new Promise((resolve) => server.close(resolve));
-    },
+    close,
   };
 }
 
@@ -591,18 +670,20 @@ export async function runWorkflowMap(args) {
     let repo = process.cwd(),
       stateDir,
       port = 4381;
-    let openBrowser = false;
+    let openBrowser = false, automatic = false, initialRun;
     for (let i = 0; i < args.length; i++) {
-      if (args[i] === '--open') {
+      if (args[i] === '--open' || args[i] === '--auto-open') {
+        if (args[i] === '--auto-open') automatic = true;
         openBrowser = true;
         continue;
       }
-      if (!['--repo', '--state-dir', '--port'].includes(args[i]) || i + 1 >= args.length)
-        throw new Error('usage: node serve.mjs [--repo path] [--state-dir path] [--port 0..65535] [--open]');
+      if (!['--repo', '--state-dir', '--port', '--run-id'].includes(args[i]) || i + 1 >= args.length)
+        throw new Error('usage: node serve.mjs [--repo path] [--state-dir path] [--port 0..65535] [--open | --auto-open] [--run-id UUID]');
       const name = args[i],
         value = args[++i];
       if (name === '--repo') repo = value;
       else if (name === '--state-dir') stateDir = value;
+      else if (name === '--run-id') initialRun = value;
       else {
         if (!/^\d+$/.test(value) || Number(value) > 65535) throw new Error('invalid port');
         port = Number(value);
@@ -619,8 +700,14 @@ export async function runWorkflowMap(args) {
       if (status !== lastStatus) console.log(status);
       lastStatus = status;
     }
+    let controls;
     const server = await createWorkflowServer({
-      repo, stateDir, port, onBrowserSnapshot: openBrowser ? reportBrowserSnapshot : undefined,
+      repo, stateDir, port, initialRun, onBrowserSnapshot: openBrowser ? reportBrowserSnapshot : undefined,
+      idleMs: automatic ? 90000 : 0,
+      onIdle() {
+        controls?.close();
+        console.log('Automatic preview closed after 90 seconds without a connected tab.');
+      },
     });
     if (openBrowser) {
       const reopen = () => {
@@ -635,7 +722,7 @@ export async function runWorkflowMap(args) {
         }
       };
       console.log('Keep this viewer terminal open. Type r then Return to reopen the map, or c then Return to copy its private link.');
-      const controls = createInterface({ input: process.stdin, terminal: false });
+      controls = createInterface({ input: process.stdin, terminal: false });
       controls.on('line', (line) => {
         const command = line.trim().toLowerCase();
         if (command === 'r' && !reopen())
@@ -650,7 +737,7 @@ export async function runWorkflowMap(args) {
         }
       });
       if (!reopen()) {
-        if (!process.stdin.isTTY) {
+        if (automatic || !process.stdin.isTTY) {
           controls.close();
           await server.close();
           throw new Error('Browser open failed. Run without --open in your own terminal to get the private link.');

@@ -11,12 +11,15 @@ No automatic download hook, daemon startup hook or MCP configuration is installe
 
 ## Open the local server preview
 
+On macOS the skill opens the map after ACP accepts delegated work. Say **no preview**
+to skip it. A new tab selects the run, and follow-ups reuse the map.
+
 Open the project in Claude Code and enter `/acp:acp map`, or ask Codex **“Use ACP to open
 the live workflow map for this repo.”** The host starts the bundled Node.js server and opens
 the page on this Mac. Choose **Explore example** for a preview or follow a real run once
 the repository daemon is connected. [Launch instructions](skills/acp-control-plane/SKILL.md#open-the-local-workflow-map)
 
-Distribution package version: **0.2.7**. Shared skill contract: **0.8.1**. They are independent
+Distribution package version: **0.2.8**. Shared skill contract: **0.9.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

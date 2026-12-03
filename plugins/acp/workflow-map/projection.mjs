@@ -96,7 +96,93 @@ function modelName(agent, reportedId) {
   return typed(agent.model);
 }
 
-export function projectWorkflow(snapshot = {}, events = [], reported = new Map()) {
+// A plan owns a child only through the daemon's durable link or an unambiguous
+// recorded item. A shared title, lead, branch or creation time proves nothing.
+function planMembership(runs, eventsByRun) {
+  const byId = new Map(runs.map(run => [run.runId, run]));
+  const fallback = new Map();
+  for (const parent of runs) {
+    for (const event of eventsByRun.get(parent.runId) || []) {
+      if (event.kind !== 'plan.item' || !identifier(event.itemRunId) ||
+          !typed(event.itemId, null) || (parent.lastSeq != null && event.seq > parent.lastSeq)) continue;
+      const prior = fallback.get(event.itemRunId);
+      const link = { planParentId: parent.runId, planItemId: event.itemId };
+      fallback.set(event.itemRunId, prior === undefined ||
+        (prior?.planParentId === parent.runId && prior.planItemId === event.itemId) ? link : null);
+    }
+  }
+  const result = new Map();
+  for (const run of runs) {
+    const link = Object.hasOwn(run, 'planParentId')
+      ? { planParentId: identifier(run.planParentId), planItemId: typed(run.planItemId, null) }
+      : fallback.get(run.runId);
+    if (link && byId.has(link.planParentId) && link.planParentId !== run.runId)
+      result.set(run.runId, link);
+  }
+  return result;
+}
+
+function deliverySummary(record) {
+  if (!['recorded', 'delivered', 'superseded'].includes(record?.disposition)) return null;
+  const stale = record.disposition === 'recorded' && record.stale === true;
+  return {
+    disposition: record.disposition,
+    stale,
+    deliveredSha: gitObjectId(record.deliveredSha),
+    checksPassed: !stale && record.checksPassed === true && !!gitObjectId(record.deliveredSha),
+    remaining: [...new Set(array(record.remaining).map(item => {
+      switch (item) {
+        case 'manual_qa': return 'manual QA';
+        case 'merge': return 'merge';
+        case 'review': return 'review';
+        case 'publish': return 'publication';
+        default: return 'other host action';
+      }
+    }))],
+  };
+}
+
+// Show only bounded identities and recorded comparison states. Never forward artifact
+// text, provenance, paths or the worker's original result to the run picker.
+function draftDetails(record) {
+  const draft = record.draft;
+  if (!draft) return [{ label: 'Recorded draft', value: 'Unavailable' }];
+  const comparison = draft.matchesFrozenInventory === true ? 'Matches frozen source'
+    : draft.matchesFrozenInventory === false ? 'Differs from frozen source' : 'Comparison unavailable';
+  return [
+    { label: 'Draft revision at recording', value: gitObjectId(draft.head) || 'Unavailable' },
+    { label: 'Draft checkout at recording', value: comparison },
+    { label: 'Frozen patch at recording', value: draft.patchVerified === true ? 'Hash verified' : 'Unavailable' },
+  ];
+}
+
+function summaryDetails(repair) {
+  const count = repair?.originalChars;
+  if (!Number.isSafeInteger(count) || count <= 4000 || count > 65536) return [];
+  return [{ label: 'Worker summary', value: `Shortened from ${count} characters. Full result saved in result.original.json.` }];
+}
+
+function nextDecision(run, gates, delivery) {
+  const pending = gates.filter(g => g.status === 'pending');
+  const lead = identifier(run.execution?.leadApprovalRunId);
+  const human = pending.find(g => !lead || !['integrate', 'plan'].includes(g.kind));
+  const gate = human || pending[0];
+  if (gate) {
+    const action = ({
+      plan: 'decide the plan', integrate: 'review local integration',
+      escalate: 'resolve the escalation', 'external-verification': 'review host checks in ACP on this Mac',
+    })[gate.kind];
+    return `${human ? 'You' : 'Lead'} · ${typeof action === 'string' ? action : 'review the pending decision'}`;
+  }
+  if (delivery?.stale) return 'You · record fresh host evidence for the changed run';
+  if (delivery?.disposition === 'recorded') return ['You · review host evidence and decide closure',
+    ...delivery.remaining].join(' · ');
+  if (delivery?.remaining.length) return `You · ${delivery.remaining.join(', ')}`;
+  if (delivery) return '';
+  return run.status === 'blocked' ? 'You · inspect the blocker in the host' : '';
+}
+
+export function projectWorkflow(snapshot = {}, events = [], reported = new Map(), focus = null) {
   const runs = array(snapshot.runs).filter((run) => identifier(run?.runId));
   const agentsByRun = groupByRun(snapshot.agents, 'agentId');
   const attemptsByRun = groupByRun(snapshot.attempts, 'attemptId');
@@ -113,7 +199,7 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
       (b.createdAt || '').localeCompare(a.createdAt || '') ||
       a.runId.localeCompare(b.runId),
   );
-  const visibleRuns = runs.slice(0, 100);
+  const visibleRuns = focus ? runs.filter(run => run.runId === focus).slice(0, 1) : runs.slice(0, 100);
   const runMap = new Map(visibleRuns.map((run) => [run.runId, run]));
   const uniqueEvents = new Map();
   for (const event of [...array(snapshot.events), ...array(events)]) {
@@ -122,6 +208,36 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
     }
   }
   const eventsByRun = groupByRun([...uniqueEvents.values()]);
+  const membership = planMembership(runs, eventsByRun);
+  const summaries = new Map((focus ? visibleRuns : runs.slice(0, 2000)).map(run => {
+    const id = run.runId;
+    const hostDelivery = deliverySummary(run.hostDelivery);
+    const gates = gatesByRun.get(id) || [];
+    return [id, {
+      id, title: plain(run.task?.title), status: typed(run.status),
+      lastSeq: Number.isSafeInteger(run.lastSeq) ? run.lastSeq : 0,
+      createdAt: typeof run.createdAt === 'string' ? run.createdAt.slice(0, 40) : '',
+      attemptCount: (attemptsByRun.get(id) || []).length,
+      nextAction: nextDecision(run, gates, hostDelivery),
+      pendingGate: gates.some(g => ['pending', 'resolving'].includes(g.status)),
+      ...(hostDelivery ? { hostDelivery } : {}),
+      ...membership.get(id),
+    }];
+  }));
+  const closed = new Set(runs.filter(run => run.status === 'externally_closed').map(run => run.runId));
+  const durableChildren = new Map();
+  for (const run of visibleRuns) {
+    const link = membership.get(run.runId);
+    if (!link || !run.planParentId) continue;
+    if (!durableChildren.has(link.planParentId)) durableChildren.set(link.planParentId, []);
+    durableChildren.get(link.planParentId).push([run.runId, link]);
+  }
+  for (const [childId, link] of membership) {
+    const parent = summaries.get(link.planParentId);
+    if (parent?.status === 'blocked' && !parent.pendingGate && !parent.hostDelivery &&
+        closed.has(childId))
+      parent.nextAction = 'You · review blocked plan dependencies in the host';
+  }
   // Older snapshots omit relationship fields. Recover only from creation events belonging to
   // the same run and agent, bounded by that run's recorded sequence; never guess from another run.
   for (const run of visibleRuns) {
@@ -193,7 +309,7 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
       edgeKeys.add(key);
       edges.push({ from, to, kind, label });
     }
-    const title = plain(run.task?.title);
+    const { title, hostDelivery, nextAction } = summaries.get(id);
     const leadApproved = identifier(run.execution?.leadApprovalRunId) !== null;
     add({
       id: nodeId('run', id),
@@ -202,11 +318,22 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
       subtitle: 'Task',
       status: typed(run.status),
       leadApproved,
-      canAuthorizeLead: !['cancelled', 'integrated', 'completed', 'failed'].includes(run.status)
+      canAuthorizeLead: !hostDelivery && !['cancelled', 'integrated', 'completed', 'failed', 'externally_closed'].includes(run.status)
         && run.execution?.mode !== 'audit'
         && (!run.execution?.leadOwnerRunId || run.execution.leadOwnerRunId === id)
         && (run.execution?.terminalLeadRequested === true || agents.some((a) => a.role === 'lead')),
-      details: [{ label: 'Decision authority', value: identifier(run.execution?.leadApprovalRunId) ? 'Lead approved for this run' : 'Human approval by default' }],
+      details: [
+        { label: 'Run ID', value: id },
+        ...(hostDelivery ? [
+          { label: 'Host delivery', value: hostDelivery.stale ? 'Historical evidence' : hostDelivery.disposition },
+          { label: hostDelivery.stale ? 'Previous host revision' : 'Host revision', value: hostDelivery.deliveredSha || 'Unavailable' },
+          ...draftDetails(run.hostDelivery),
+          { label: 'Host checks', value: hostDelivery.stale ? 'The run changed. Record fresh host evidence.'
+            : hostDelivery.checksPassed ? 'Reported passing' : 'Passing checks unconfirmed' },
+        ] : []),
+        ...(nextAction ? [{ label: 'Next action', value: nextAction }] : []),
+        { label: 'Decision authority', value: identifier(run.execution?.leadApprovalRunId) ? 'Lead approved for this run' : 'Human approval by default' },
+      ],
     });
     const owner = run.execution?.leadOwnerRunId || id;
     const roleModel = (runId, role) => {
@@ -227,7 +354,8 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
         kind: 'gate',
         gateId: gate.gateId,
         gateKind: kind,
-        title: kind === 'integrate' ? 'Integration decision' : `${kind} decision`,
+        title: kind === 'integrate' ? 'Integration decision'
+          : kind === 'external-verification' ? 'Host verification' : `${kind} decision`,
         awaitingLead,
         subtitle: outcome || (gate.resolvedBy ? `${actor} decision`
           : awaitingLead ? 'Waiting for the lead' : 'Decision'),
@@ -276,6 +404,7 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
           details: [
             { label: 'Attempt ID', value: attempt.attemptId },
             { label: 'Kind', value: typed(attempt.kind) },
+            ...summaryDetails(attempt.summaryRepair),
             ...(attempt.startedAt ? [{ label: 'Started', value: attempt.startedAt }] : []),
             ...(attempt.finishedAt ? [{ label: 'Finished', value: attempt.finishedAt }] : []),
           ],
@@ -355,6 +484,8 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
           identifier(event.itemRunId) &&
           planTargets.get(event.itemId) === event.itemRunId &&
           event.itemRunId !== id &&
+          membership.get(event.itemRunId)?.planParentId === id &&
+          membership.get(event.itemRunId)?.planItemId === event.itemId &&
           runMap.has(event.itemRunId)
         ) {
           const target = nodeId('delegation', `plan-${event.itemId}`);
@@ -372,6 +503,14 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
         if (identifier(event.gateId))
           edge(nodeId('run', id), nodeId('gate', event.gateId), 'plan', 'Plan decision');
       }
+    }
+    for (const [childId, link] of durableChildren.get(id) || []) {
+      if (nodes.some(n => n.kind === 'delegation' && n.targetRunId === childId)) continue;
+      const target = nodeId('delegation', `child-${childId}`);
+      add({ id: target, kind: 'delegation', title: plain(runMap.get(childId).task?.title),
+        subtitle: `Plan item ${link.planItemId || ''}`.trim(), status: typed(runMap.get(childId).status),
+        details: [], targetRunId: childId });
+      edge(nodeId('run', id), target, 'plan', 'Plan item');
     }
     const activity = ownEvents
       .map((event) => ({ event, label: activityLabel(event, agentMap, attemptMap) }))
@@ -391,18 +530,12 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
         };
       });
     return {
-      id,
-      title,
-      lastSeq: Number.isSafeInteger(run.lastSeq) ? run.lastSeq : 0,
-      createdAt: typeof run.createdAt === 'string' ? run.createdAt : '',
-      status: typed(run.status),
+      ...summaries.get(id),
       nodes,
       edges,
       activity,
       omitted,
-      _attention: gates.some((gate) => gate.status === 'pending') ? 1 : 0,
-      _time: typeof run.createdAt === 'string' ? run.createdAt : '',
     };
   });
-  return { runs: projected.slice(0, 100).map(({ _attention, _time, ...run }) => run) };
+  return { runs: projected, history: [...summaries.values()], historyOmitted: Math.max(0, runs.length - summaries.size) };
 }

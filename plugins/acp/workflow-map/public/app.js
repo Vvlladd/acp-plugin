@@ -6,6 +6,8 @@ import {
   statusLabel,
   conversationTarget,
   gatePresentation,
+  runGroups,
+  runLabel,
 } from "./workflow-ui.mjs";
 ("use strict");
 const $ = (id) => document.getElementById(id);
@@ -25,6 +27,7 @@ let live = {
   tick = 0,
   selected = null,
   runId = null,
+  requestedRun = null,
   camera = {
     x: 45,
     y: 130,
@@ -60,7 +63,19 @@ const connectionStates = {
   example: { label: "Example replay" },
 };
 const state = () => (demo ? example() : live);
-const run = () => state().runs.find((r) => r.id === runId) || state().runs[0];
+const rows = () => live.history || live.runs;
+let oldGraph = null, loadingGraph = null, graphError = "";
+// Evidence can become historical without a new event on the selected run.
+const graphKey = row => JSON.stringify([row.id, row.lastSeq, row.hostDelivery, row.nextAction]);
+const run = () => {
+  const s = state();
+  const current = s.runs.find((r) => r.id === runId);
+  if (current || demo) return current || s.runs[0];
+  const row = rows().find((r) => r.id === runId);
+  if (row) return oldGraph && graphKey(oldGraph) === graphKey(row) ? oldGraph : null;
+  const visible = rows().find(item => !item.archived || item.pendingGate);
+  return s.runs.find(r => r.id === visible?.id) || s.runs[0];
+};
 const statusClass = (s) => (waiting(s) ? "wait" : active(s) ? "" : "quiet");
 function example() {
   const phase = Math.min(3, Math.floor(tick / 4));
@@ -397,7 +412,173 @@ function fit() {
   $("canvas").scrollLeft = 0;
   applyCamera();
 }
+let filter = "all", archiveError = "", pickerLimit = 50;
+const expanded = new Set(), attemptsOpen = new Set(), saving = new Set();
+const dateLabel = value => value && Number.isFinite(Date.parse(value))
+  ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+  : "Date unavailable";
+
+async function loadOlder(row) {
+  const key = graphKey(row);
+  if (loadingGraph === key || graphError || live.connection !== "live") return;
+  loadingGraph = key;
+  graphError = "";
+  try {
+    const graph = await request(`/api/runs/${encodeURIComponent(row.id)}/history`, undefined, AbortSignal.timeout(10000));
+    if (loadingGraph !== key) return;
+    if (!Array.isArray(graph.nodes) || graphKey(graph) !== key)
+      throw new Error("The run changed. Waiting for a fresh snapshot.");
+    oldGraph = graph;
+  } catch (error) {
+    if (loadingGraph === key) graphError = error.message;
+  }
+  if (loadingGraph === key) {
+    loadingGraph = null;
+    if (!demo && runId === row.id) render(true);
+  }
+}
+
+function chooseRun(id, node = null) {
+  requestedRun = null;
+  graphError = "";
+  runId = id;
+  selected = node;
+  $("runPicker").close();
+  render(true);
+}
+
+async function archiveRow(row) {
+  saving.add(row.id);
+  archiveError = "";
+  renderPicker();
+  try {
+    const result = await request(`/api/runs/${encodeURIComponent(row.id)}/archive`,
+      { archived: !row.archived }, AbortSignal.timeout(10000));
+    const current = rows().find(item => item.id === row.id);
+    if (current) current.archived = result.archived;
+  } catch (error) {
+    archiveError = error.message;
+  } finally {
+    saving.delete(row.id);
+    renderPicker();
+  }
+}
+
+function pickerButton(text, key, click, cls) {
+  const b = el("button", text, cls);
+  b.dataset.pickerKey = key;
+  b.onclick = click;
+  return b;
+}
+
+function runRow(row, context = false) {
+  const block = el("div", null, "run-row");
+  const open = pickerButton(null, "open-" + row.id, () => chooseRun(row.id), "run-open");
+  open.setAttribute("aria-current", String(row.id === runId));
+  open.title = row.id;
+  const title = row.planItemId ? `${row.planItemId} · ${row.title}` : row.title;
+  open.append(el("b", title), el("small", `${dateLabel(row.createdAt)} · ${row.id.slice(0, 8)}`));
+  const delivery = row.hostDelivery;
+  open.append(el("span", [runLabel(row), delivery?.checksPassed && !delivery.stale && "Host reports checks passed",
+    delivery?.deliveredSha?.slice(0, 10), row.archived && "Archived", context && "Parent plan"]
+    .filter(Boolean).join(" · "), "run-state"));
+  if (row.nextAction) open.append(el("span", row.nextAction, "next-action"));
+  const header = el("div", null, "run-heading");
+  header.append(open);
+  if (!context) {
+    const archive = pickerButton(row.archived ? "Restore" : "Archive", "archive-" + row.id,
+      () => archiveRow(row), "archive");
+    archive.disabled = saving.has(row.id) || live.archiveAvailable === false;
+    archive.setAttribute("aria-label", `${archive.textContent} ${title}, ${row.id.slice(0, 8)}`);
+    header.append(archive);
+  }
+  block.append(header);
+  if (row.attemptCount > 0 && !context) {
+    const shown = attemptsOpen.has(row.id);
+    const toggle = pickerButton(`${shown ? "▾" : "▸"} ${row.attemptCount} attempt${row.attemptCount === 1 ? "" : "s"}`,
+      "attempts-" + row.id, () => {
+        if (shown) attemptsOpen.delete(row.id);
+        else {
+          attemptsOpen.add(row.id);
+          if (!live.runs.some(r => r.id === row.id)) {
+            requestedRun = null;
+            runId = row.id;
+            selected = null;
+            render(true);
+          }
+        }
+        renderPicker();
+      }, "disclosure");
+    toggle.setAttribute("aria-expanded", String(shown));
+    block.append(toggle);
+    if (shown) {
+      const graph = live.runs.find(r => r.id === row.id) || (runId === row.id && run());
+      const attempts = graph?.nodes?.filter(node => node.kind === "attempt") || [];
+      for (const attempt of attempts) {
+        const started = attempt.details?.find(detail => detail.label === "Started")?.value;
+        block.append(pickerButton(`${attempt.title} · ${statusLabel(attempt.status)} · ${dateLabel(started)} · ${attempt.id.slice(8, 16)}`,
+          attempt.id, () => chooseRun(row.id, attempt.id), "attempt-link"));
+      }
+      if (attempts.length < row.attemptCount) block.append(el("small", graph
+        ? "Some attempts exceed the graph limit. Inspect the run in ACP for the full record."
+        : graphError || "Select this run to load its graph."));
+    }
+  }
+  return block;
+}
+
+function renderPicker() {
+  if (!$("runPicker").open) return;
+  const focus = document.activeElement?.dataset?.pickerKey;
+  const list = $("runList"), search = $("runSearch").value || "";
+  const groups = runGroups(rows(), filter, search);
+  for (const name of ["All", "Active", "History", "Archived"])
+    $("filter" + name).setAttribute("aria-pressed", String(filter === name.toLowerCase()));
+  const count = groups.reduce((total, group) => total + Number(group.matchesRoot) + group.children.length, 0);
+  $("pickerNotice").textContent = [`${count} matching run${count === 1 ? "" : "s"}`,
+    live.historyOmitted && `${live.historyOmitted} more runs outside the viewer limit`,
+    live.archiveAvailable === false && "Archive preferences unavailable", archiveError].filter(Boolean).join(" · ");
+  const previousScroll = list.scrollTop;
+  list.replaceChildren();
+  for (const { root, matchesRoot, children } of groups.slice(0, pickerLimit)) {
+    const group = el("section", null, "run-group");
+    group.append(runRow(root, !matchesRoot));
+    if (children.length) {
+      const shown = expanded.has(root.id) || !!search.trim() || !matchesRoot;
+      const toggle = pickerButton(`${shown ? "▾" : "▸"} ${children.length} work item${children.length === 1 ? "" : "s"}`,
+        "group-" + root.id, () => {
+          if (shown) expanded.delete(root.id); else expanded.add(root.id);
+          renderPicker();
+        }, "disclosure group-toggle");
+      toggle.setAttribute("aria-expanded", String(shown));
+      toggle.disabled = !!search.trim() || !matchesRoot;
+      group.append(toggle);
+      if (shown) {
+        const nested = el("div", null, "plan-children");
+        for (const child of children) nested.append(runRow(child));
+        group.append(nested);
+      }
+    }
+    list.append(group);
+  }
+  if (groups.length > pickerLimit) list.append(pickerButton("Show more runs", "more", () => {
+    pickerLimit += 50;
+    renderPicker();
+  }));
+  list.scrollTop = previousScroll;
+  if (focus) {
+    const replacement = [...list.querySelectorAll("button")].find(b => b.dataset.pickerKey === focus);
+    (replacement || $("runSearch")).focus({ preventScroll: true });
+  }
+}
+
 function render(reset = false) {
+  if (!demo && requestedRun && rows().some((r) => r.id === requestedRun)) {
+    runId = requestedRun;
+    requestedRun = null;
+    selected = null;
+    reset = true;
+  }
   const focusedNode = document.activeElement?.dataset?.nodeId;
   const focusedEdge = document.activeElement?.dataset?.edgeKey;
   const s = state(),
@@ -415,18 +596,13 @@ function render(reset = false) {
       ? `Observing ${project} · updated ${s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString() : "just now"}`
       : [status.title, s.updatedAt && "Last known state: " + new Date(s.updatedAt).toLocaleString()]
           .filter(Boolean).join(" · ");
-  $("runs").replaceChildren(
-    ...s.runs.map((x) => {
-      const o = el(
-        "option",
-        `${x.title || "Untitled run"}${demo ? "" : " · " + x.id.slice(0, 8)}${x.createdAt ? " · " + new Date(x.createdAt).toLocaleDateString() : ""}`,
-      );
-      o.value = x.id;
-      return o;
-    }),
-  );
+  const row = demo ? r : rows().find(item => item.id === runId);
+  if (!r && row) void loadOlder(row);
+  $("runs").textContent = row ? `Runs ▾   ${row.title} · ${row.id.slice(0, 8)}` : "Browse runs";
+  $("runs").title = row ? `${row.title} · ${dateLabel(row.createdAt)} · ${row.id}` : "";
   $("runs").value = runId || "";
-  $("runs").disabled = !s.runs.length;
+  $("runs").disabled = demo || !rows().length;
+  renderPicker();
   $("empty").hidden = !!r?.nodes?.length;
   $("emptyTitle").textContent = status.title || "";
   $("emptyText").textContent =
@@ -436,6 +612,11 @@ function render(reset = false) {
   $("runSummary").replaceChildren();
   $("activity").replaceChildren();
   if (!r) {
+    if (row) {
+      $("emptyTitle").textContent = "Opening historical run";
+      $("emptyText").textContent = graphError || (live.connection === "live"
+        ? "Loading the selected graph…" : "Waiting for the project connection.");
+    }
     selected = null;
     $("activityCount").textContent = "";
     $("attention")?.remove();
@@ -459,7 +640,7 @@ function render(reset = false) {
     `${activeAgents} active agents and ${activeAttempts} active attempts. Run status: ${statusLabel(r.status)}`,
   );
   for (const [a, b] of [
-    ["Status", statusLabel(r.status)],
+    ["Status", runLabel(r)],
     [
       "Needs attention",
       r.nodes.filter((n) => n.kind === "gate" && waiting(n.status)).length,
@@ -866,6 +1047,13 @@ function inspect() {
     box.append(b);
   }
   if (n.kind === "gate" && n.gateId) {
+    if (n.gateKind === "external-verification") {
+      box.append(el("p", n.status === "pending"
+        ? "Review the exact host evidence in ACP on this Mac. Only a person can decide this gate. The browser cannot submit it."
+        : "Inspect the host verification record in ACP on this Mac."));
+      box.append(el("p", `Gate ${n.gateId}`));
+      return;
+    }
     if (n.status !== "pending") {
       if (n.status === "approved" || n.status === "denied") {
         uncertain.delete(n.gateId);
@@ -1088,11 +1276,22 @@ $("submitDecision").onclick = async () => {
     }
   }
 };
-$("runs").onchange = () => {
-  runId = $("runs").value;
-  selected = null;
-  render(true);
+$("runs").onclick = () => {
+  const current = rows().find(row => row.id === runId);
+  if (current?.planParentId) expanded.add(current.planParentId);
+  $("runPicker").showModal();
+  renderPicker();
 };
+$("runSearch").oninput = () => {
+  pickerLimit = 50;
+  $("runList").scrollTop = 0;
+  renderPicker();
+};
+for (const name of ["All", "Active", "History", "Archived"])
+  $("filter" + name).onclick = () => {
+    filter = name.toLowerCase();
+    $("runSearch").oninput();
+  };
 $("clear").onclick = () => select(null);
 $("fit").onclick = fit;
 function zoom(
@@ -1205,8 +1404,10 @@ function clearSession() {
 }
 
 async function connect() {
-  const key = new URLSearchParams(location.hash.slice(1)).get("key");
+  const launch = new URLSearchParams(location.hash.slice(1));
+  const key = launch.get("key");
   if (key) {
+    requestedRun = launch.get("run");
     history.replaceState(null, "", location.pathname + location.search);
     clearSession();
     setConnection("pairing");
@@ -1262,6 +1463,7 @@ function openStream() {
     }
     const first = !live.runs.length;
     live = next;
+    graphError = "";
     if (!demo) render(first);
   };
   stream.onerror = () => {

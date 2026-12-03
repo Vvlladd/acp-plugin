@@ -208,6 +208,14 @@ def main():
     require("Bash(acp gate approve" not in command.split("---", 2)[1],
             "Agent approval must not enter the command allowlist")
 
+    skill = (plugin / "skills/acp-control-plane/SKILL.md").read_text()
+    require("Preview after delegation" in command, "Claude command must use the shared preview policy")
+    require("--auto-open --run-id" in skill and "no preview" in skill,
+            "Shared skill must document automatic launch and opt-out")
+    for heading in ("The working sequence", "Explicit per-run lead decisions", "Audit existing work"):
+        section = skill.partition("## " + heading + "\n")[2].partition("\n## ")[0]
+        require("Preview after delegation" in section, f"Missing preview handoff in {heading}")
+
     scenarios = check_confirmation_contract()
     contract_tests = run_native_contract_tests()
     retention_tests = run_retention_contract_tests()
