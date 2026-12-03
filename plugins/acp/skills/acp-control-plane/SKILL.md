@@ -5,7 +5,7 @@ description: >
   after delegation unless the person says “no preview”. Also open the map on request,
   inspect workers or manage the daemon. Ordinary repository development does not invoke ACP.
 metadata:
-  version: "0.9.0"
+  version: "0.9.1"
 ---
 
 # Driving the ACP control plane from a terminal session
@@ -15,7 +15,7 @@ an audit inspects existing work without integration, and planning can use this c
 without workers. On a supporting runtime a person may explicitly authorize this designated lead
 to decide plans and verified local integration for one run. Escalations stay with the human.
 
-The November 23 runtime preview supports per-run lead decisions and worker transcripts in
+The December 3 runtime preview supports per-run lead decisions and worker transcripts in
 the browser map. Check the connected daemon’s capabilities before requesting a grant.
 Use human integration confirmation for ordinary runs.
 
@@ -242,6 +242,9 @@ model include `builderModel`. Repeat if choices change.
   and issue. Preserve the team until the person authorizes changes. If the CLI lacks
   the command or the owner lacks the method, name the affected component. Review
   capabilities manually and mark unverified access unknown.
+- If `cliVersionMatchesOwner` is false, check the connected owner's capabilities.
+  Coordinate any update with its users. For a Codex writer, report unknown or
+  differing `codexWriter` versions. The host check cannot certify the owner.
 - On `hostVerification`, arrange native checks on the host before edits. Check the
   simulator destination, generated workspace and test membership, toolchain trust,
   package caches and result directory there. Surface missing prerequisites. State
@@ -418,7 +421,31 @@ The human decides; this conversation only asks and relays. Do not tell the human
 One approval covers one gate. It never authorizes later gates, other runs, other teams, a
 blanket policy, a new allowlist entry, or an approving MCP call.
 
+## Storage, evidence and troubleshooting
+
+On CLI 0.1.1 or a compatible build, use the following commands with the selected
+`--repo <root>`. Check command help on older installations. Only inspect storage
+when requested. Each command accepts `--export <new-private-file>` and returns a
+digest when exporting. Review the contents with the person before sharing.
+
+- `acp diagnostics` gives offline aggregate counts and supported protocol versions.
+  Report skipped events. Use team preflight for current capabilities. Flag a CLI
+  and owner mismatch or unmeasured Codex writer version. Keep unknown prices and
+  account access explicit.
+- `acp storage` includes private paths, owner, recorded activity and logical sizes.
+  Supply `--host-manifest <file>` only for artifacts the person selected. A check
+  match compares recorded evidence fields. It cannot establish who still uses a
+  bundle. Report partial scans and unknown savings. Preserve shared or active files.
+- `acp delivery-inspect <run-id> --export <file>` saves private delivery evidence.
+  Preserve original logs and bundles separately with their owner. Never delete
+  another tool’s products. Archive, shutdown and retirement are separate decisions.
+
 ## Retained worktree inventory and retirement
+
+If an older macOS Trash attempt failed, keep the checkout, receipt and registration.
+Use the December runtime and get a fresh preview and decision before retrying. If
+the move remains uncertain, report the exact recovery message and stop. A missing
+restore path leaves recovery availability and disk savings unconfirmed.
 
 Act on retention only when the human explicitly asks to list retained worktrees or retire one.
 Task completion, external delivery, supersession, history archival and shutdown never authorize retirement.
@@ -495,7 +522,7 @@ stale sequence, changed identity, active work, dirty tree or unavailable Trash r
 retirement was established; quote it and do not retry blindly.
 
 Report the returned `Outcome` exactly: request, run, lineage, original path, preserved ref,
-restore path, `removed`, `alreadyRetired`, and `diskSpaceReclaimed`. Do not say space was freed when
+restore path, `restoreAvailable` when present, `removed`, `alreadyRetired`, and `diskSpaceReclaimed`. Do not say space was freed when
 `diskSpaceReclaimed` is false, and do not say the worktree is recoverable from Trash unless the
 returned recovery path establishes that. The daemon performs the validated handoff; the host must
 never delete a worktree or Trash item itself.
