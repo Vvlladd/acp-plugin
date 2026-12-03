@@ -1,5 +1,23 @@
 # Free preview verification
 
+## December 3 runtime and plugin 0.2.9
+
+The [December Apple Silicon release](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.1-preview.20261203)
+contains CLI 0.1.1 and the matching Swift analyzer. The [installer pin](runtime-release.json)
+identifies the exact ZIP, SHA-256 and public source revision. On macOS 27.2.1 the
+public download passed the installer and all 314 internal checksums. Both ad hoc
+signatures verified. The installer suite passed six cases including preservation
+of browser quarantine. The packaged advisory Swift Review walkthrough passed.
+
+The core suite passed 831 Rust tests with 10 ignored, Clippy and five Swift tests.
+A separately selected macOS test exercised a previously refused Trash receipt,
+restored the disposable item and verified its sibling registration. The packaged
+viewer passed 60 tests. Host checks covered six approval and 14 retirement cases.
+Claude validated both manifests with the optional icon warning.
+
+These checks used local fixtures. Live provider access, writer version parity,
+fresh-host journeys, a second Mac and notarization remain unverified.
+
 ## December 3 host plugin 0.2.8
 
 The packaged viewer passed 60 Node tests. WebKit at desktop and narrow widths

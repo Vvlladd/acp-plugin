@@ -10,7 +10,7 @@ MIT. Live runs need the installed daemon. The optional Mac app remains private a
 required. Provider access and usage come from your own accounts.
 
 **Release status:** the free compiled daemon/helper is available as an
-[Apple Silicon preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.0-preview.20261123).
+[Apple Silicon preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.1-preview.20261203).
 The Mac app is optional and is not included. This preview is ad hoc signed and **not notarized**;
 macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLATION.md) and
 [signing status](docs/SIGNING.md) before installing.
@@ -22,17 +22,17 @@ macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLA
 
 ## Open the local workflow map
 
-With plugin 0.2.8 on macOS, the map opens after ACP accepts a build, a plan
+With plugin 0.2.9 on macOS, the map opens after ACP accepts a build, a plan
 with workers or an audit. The new tab selects the submitted run. Follow-ups reuse the
 viewer. Say **“no preview”** to skip it. Closing the last tab lets an automatic viewer
 exit after 90 seconds. Work continues if the map cannot open.
 
 In the viewer, **Runs** groups plans, work items and attempts. Search by
 title, ID, date or host commit. Archive hides a row and can be undone. Pending
-decisions remain visible. The matching source runtime checks team availability,
+decisions remain visible. The December runtime checks team availability,
 preserves oversized worker summaries and lets a person record host delivery,
 close the run and decide worktree retirement separately. These changes need a
-compatible CLI and running daemon. The November binary lacks these additions.
+compatible CLI and running daemon. Quick setup installs the matching December binary.
 See [compatibility](docs/COMPATIBILITY.md) and [finding a run](workflow-map/README.md#find-a-run-in-the-updated-source-viewer).
 
 In your project’s Codex chat, say **“Use ACP to open the live workflow map for this repo.”**

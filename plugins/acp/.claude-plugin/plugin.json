@@ -1,6 +1,6 @@
 {
   "name": "acp",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Coordinate workers from Claude Code or Codex and open the local workflow map to see their messages, checks and approvals.",
   "author": {
     "name": "Vlad"

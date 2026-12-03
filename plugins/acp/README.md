@@ -19,7 +19,7 @@ the live workflow map for this repo.”** The host starts the bundled Node.js se
 the page on this Mac. Choose **Explore example** for a preview or follow a real run once
 the repository daemon is connected. [Launch instructions](skills/acp-control-plane/SKILL.md#open-the-local-workflow-map)
 
-Distribution package version: **0.2.8**. Shared skill contract: **0.9.0**. They are independent
+Distribution package version: **0.2.9**. Shared skill contract: **0.9.1**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

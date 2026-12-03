@@ -6,16 +6,16 @@ decisions. The map is MIT licensed under this repository's [license](../LICENSE)
 
 ## Runtime requirement
 
-Use the November 23 runtime preview for worker transcripts and per-run lead decisions.
+Use the December 3 runtime preview for worker transcripts and per-run lead decisions.
 Install the matching CLI and analyzer with the public installer or build the tagged core
-source on a supported Mac. [Installation guide](../docs/INSTALLATION.md) · [Tagged source](https://github.com/Vvlladd/acp-core/tree/runtime-v0.1.0-preview.20261123)
+source on a supported Mac. [Installation guide](../docs/INSTALLATION.md) · [Tagged source](https://github.com/Vvlladd/acp-core/tree/runtime-v0.1.1-preview.20261203)
 
 Use the PATH line printed by the installer. Start the repository daemon with that runtime.
 An already running daemon continues using its original executable until restarted.
 
 ## Start
 
-The 0.2.8 skill opens the map after ACP accepts delegated work on macOS.
+The 0.2.9 skill opens the map after ACP accepts delegated work on macOS.
 Say **no preview** to opt out. A new viewer uses `--port 0 --auto-open --run-id <UUID>`
 to select the submitted run. It exits after 90 seconds without a connected tab, including
 when pairing never finishes. Explicit `--open` viewers stay available until stopped.
