@@ -11,7 +11,7 @@ import { createWorkflowServer } from '../serve.mjs';
 const runId = '11111111-1111-4111-8111-111111111111',
   gateId = '22222222-2222-4222-8222-222222222222',
   agentId = '33333333-3333-4333-8333-333333333333';
-async function fixture({ wrongRepo = false, onBrowserSnapshot } = {}) {
+async function fixture({ wrongRepo = false, onBrowserSnapshot, idleMs, onIdle, initialRun, archiveRoot } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'workflow-test-'));
   const repo = path.join(dir, 'repo'),
     state = path.join(dir, 'state');
@@ -90,7 +90,10 @@ async function fixture({ wrongRepo = false, onBrowserSnapshot } = {}) {
     });
   });
   await new Promise((resolve) => daemon.listen(path.join(state, 'acp.sock'), resolve));
-  const app = await createWorkflowServer({ repo, stateDir: state, port: 0, key: 'test-secret', onBrowserSnapshot });
+  archiveRoot ??= path.join(dir, 'preferences');
+  const app = await createWorkflowServer({
+    repo, stateDir: state, port: 0, key: 'test-secret', onBrowserSnapshot, idleMs, onIdle, initialRun, archiveRoot,
+  });
   const origin = app.url.split('/#')[0];
   async function request(url, options = {}) {
     return fetch(origin + url, options);
@@ -118,9 +121,13 @@ async function fixture({ wrongRepo = false, onBrowserSnapshot } = {}) {
     pair,
     ready,
     waitForNewBrowser: app.waitForNewBrowser,
+    launch: app.url,
+    connected: () => peers.size,
     origin,
     calls,
     state,
+    repo,
+    archiveRoot,
     malformed() {
       for (const p of peers) p.write('null\n');
     },
@@ -152,6 +159,85 @@ async function fixture({ wrongRepo = false, onBrowserSnapshot } = {}) {
     },
   };
 }
+test('archive and restore survive a viewer port change, stay project scoped and leave the daemon alone', async t => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const session = await f.pair();
+  await f.ready(session);
+  const headers = { authorization: 'Bearer ' + session.token, origin: f.origin, 'content-type': 'application/json' };
+  const setArchive = archived => f.request('/api/runs/' + runId + '/archive',
+    { method: 'POST', headers, body: JSON.stringify({ archived }) });
+  const graph = await f.request('/api/runs/' + runId + '/history', {headers});
+  assert.equal((await graph.json()).id, runId);
+  assert.deepEqual(await (await setArchive(true)).json(), { archived: true });
+  const other = await fixture({ archiveRoot: f.archiveRoot });
+  t.after(() => other.close());
+  async function archivedIn(project) {
+    const viewer = await createWorkflowServer({repo: project.repo, stateDir: project.state,
+      archiveRoot: f.archiveRoot, port: 0, key: 'test'});
+    try {
+      const origin = new URL(viewer.url).origin;
+      const pair = await fetch(origin + '/api/session', {method:'POST', headers:{origin, 'content-type':'application/json'},
+        body: JSON.stringify({key:'test'})});
+      const {streamToken} = await pair.json();
+      const stream = await fetch(origin + '/api/events?token=' + streamToken, {signal:AbortSignal.timeout(3000)});
+      const reader = stream.body.getReader();
+      let text = '';
+      while (true) {
+        text += new TextDecoder().decode((await reader.read()).value);
+        for (const line of text.split('\n\n').slice(0, -1)) {
+          const view = JSON.parse(line.slice(6));
+          if (view.connection === 'live') {
+            await reader.cancel();
+            return view.history[0].archived;
+          }
+        }
+      }
+    } finally { await viewer.close(); }
+  }
+  assert.equal(await archivedIn(f), true);
+  assert.equal(await archivedIn(other), false);
+  assert.deepEqual(await (await setArchive(false)).json(), { archived: false });
+  assert.equal(await archivedIn(f), false);
+  assert.ok(f.calls.every(c => ['hello', 'subscribe', 'get_status'].includes(c.method)));
+});
+
+test('an automatic preview that never pairs releases its daemon connection', { timeout: 5000 }, async t => {
+  let expired;
+  const idle = new Promise(resolve => { expired = resolve; });
+  const f = await fixture({ initialRun: runId, idleMs: 350, onIdle: expired });
+  t.after(() => f.close());
+  assert.equal(new URL(f.launch).hash, '#key=test-secret&run=' + runId);
+  await idle;
+  assert.ok(f.calls.some(c => c.method === 'subscribe'));
+  while (f.connected()) await new Promise(resolve => setTimeout(resolve, 10));
+  await assert.rejects(f.request('/'));
+});
+
+test('automatic preview survives reconnects and expires only after the last tab leaves', { timeout: 6000 }, async t => {
+  let expired;
+  const idle = new Promise(resolve => { expired = resolve; });
+  const f = await fixture({ idleMs: 400, onIdle: expired });
+  t.after(() => f.close());
+  const session = await f.pair();
+  const tab = () => f.request('/api/events?token=' + session.streamToken);
+  const first = await tab();
+  await first.body.cancel();
+  const second = await tab();
+  const third = await tab();
+  await second.body.cancel();
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(f.connected(), 1);
+  await third.body.cancel();
+  await idle;
+  while (f.connected()) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.ok(f.calls.every(c => ['hello', 'subscribe', 'get_status'].includes(c.method)));
+});
+
+test('invalid initial run selection is rejected before starting a viewer', async () => {
+  await assert.rejects(createWorkflowServer({ initialRun: 'invalid' }), /invalid run ID/);
+});
+
 test('selected transcript and run authorization require the privileged paired scope', async (t) => {
   const f = await fixture();
   t.after(() => f.close());

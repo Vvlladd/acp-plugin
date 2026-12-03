@@ -19,7 +19,7 @@
     </header>
     <main>
       <aside class="rail">
-        <select id="runs" aria-label="Select run"></select>
+        <button id="runs" aria-haspopup="dialog" aria-controls="runPicker">Browse runs</button>
         <div id="runSummary"></div>
       </aside>
       <section id="canvas" aria-label="Interactive workflow map" tabindex="0">
@@ -98,6 +98,22 @@
         </section>
       </aside>
     </main>
+    <dialog id="runPicker" aria-labelledby="pickerTitle">
+      <div class="picker-heading">
+        <h2 id="pickerTitle">Runs</h2>
+        <form method="dialog"><button aria-label="Close run picker">Close</button></form>
+      </div>
+      <input id="runSearch" type="search" placeholder="Search task, plan, ID, date or revision" aria-label="Search runs" autofocus />
+      <div id="runFilters" role="group" aria-label="Show runs">
+        <button id="filterAll">All</button>
+        <button id="filterActive">Active</button>
+        <button id="filterHistory">History</button>
+        <button id="filterArchived">Archived</button>
+      </div>
+      <p id="pickerNotice" role="status"></p>
+      <div id="runList"></div>
+      <p class="archive-note">Archive hides a run in this project’s viewer on this Mac. Pending decisions stay visible. Work, files and daemon history are unchanged.</p>
+    </dialog>
     <dialog id="confirm">
       <form method="dialog">
         <div class="eyebrow">HUMAN DECISION</div>

@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import stat
 import sys
@@ -29,11 +30,13 @@ REQUIRED_ITEM = {
     "confirmationToken": str,
     "worktree": str,
     "branch": str,
-    "integratedSha": str,
     "disposition": str,
     "reason": str,
     "retired": bool,
 }
+
+
+EXTERNAL_DIGESTS = {"draftSha": 40, "deliveredSha": 40, "evidenceHash": 64}
 
 
 class RetentionClient:
@@ -117,7 +120,22 @@ def validate_item(value):
         raise ContractRefusal("selected worktree is not eligible")
     if not Path(value["worktree"]).is_absolute():
         raise ContractRefusal("eligible worktree path is not absolute")
-    return {name: value[name] for name in REQUIRED_ITEM}
+    preview = {name: value[name] for name in REQUIRED_ITEM}
+    if "integratedSha" not in value:
+        raise ContractRefusal("eligible inventory item lacks integratedSha")
+    integrated = value["integratedSha"]
+    preview["integratedSha"] = integrated
+    if integrated is None:
+        # Keep both revisions visible, even when they differ. Neither is an ACP commit.
+        for name, length in EXTERNAL_DIGESTS.items():
+            digest = value.get(name)
+            if not isinstance(digest, str) or not re.fullmatch(rf"[0-9a-f]{{{length}}}", digest):
+                raise ContractRefusal(f"external retirement requires the exact {name}")
+            preview[name] = digest
+    elif not isinstance(integrated, str) or not integrated or any(
+            name in value for name in EXTERNAL_DIGESTS):
+        raise ContractRefusal("ambiguous or invalid integration identity")
+    return preview
 
 
 def select_item(inventory, run_id, lineage_id):
@@ -136,6 +154,8 @@ def select_item(inventory, run_id, lineage_id):
 
 
 def request_from(item):
+    identity = ({"integratedSha": item["integratedSha"]} if item["integratedSha"] is not None
+                else {name: item[name] for name in EXTERNAL_DIGESTS})
     return {
         "requestId": str(uuid.uuid4()),
         "runId": item["runId"],
@@ -144,7 +164,7 @@ def request_from(item):
         "previewToken": item["confirmationToken"],
         "worktree": item["worktree"],
         "branch": item["branch"],
-        "integratedSha": item["integratedSha"],
+        **identity,
     }
 
 

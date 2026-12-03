@@ -127,3 +127,23 @@ test("gate controls require a pending decision in both the map and the fresh evi
     assert.equal(context.gatePresentation(pending, {status}), "recorded");
   }
 });
+
+test('parallel plans group only their own children, preserve reruns and stay searchable by revision', () => {
+  const rows = [
+    {id:'p1', title:'Batch', status:'blocked'}, {id:'p2', title:'Batch', status:'running'},
+    {id:'c1', planParentId:'p1', title:'Build', status:'externally_closed', createdAt:'2026-12-01',
+      hostDelivery:{disposition:'delivered', deliveredSha:'abcdef'}},
+    {id:'c2', planParentId:'p2', title:'Build', status:'running'},
+    {id:'rerun', title:'Build', status:'completed'},
+    {id:'archived', title:'Build', status:'completed', archived:true},
+    {id:'gate', title:'Decision', status:'awaiting_gate', archived:true, pendingGate:true},
+  ];
+  const pick = (filter, search='') => context.runGroups(rows, filter, search)
+    .map(g => [g.root.id, g.matchesRoot, g.children.map(c => c.id)]);
+  assert.deepEqual(pick('all'), [['p1',true,['c1']], ['p2',true,['c2']], ['rerun',true,[]], ['gate',true,[]]]);
+  assert.deepEqual(pick('active'), [['p1',true,[]], ['p2',true,['c2']], ['gate',true,[]]]);
+  assert.deepEqual(pick('history'), [['p1',false,['c1']], ['rerun',true,[]]]);
+  assert.deepEqual(pick('archived'), [['archived',true,[]], ['gate',true,[]]]);
+  assert.deepEqual(pick('history', 'batch ABC 2026-12'), [['p1',false,['c1']]]);
+  assert.equal(context.runLabel(rows[2]), 'Delivered on host');
+});

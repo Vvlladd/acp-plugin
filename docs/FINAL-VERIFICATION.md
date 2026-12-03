@@ -1,5 +1,14 @@
 # Free preview verification
 
+## December 3 host plugin 0.2.8
+
+The packaged viewer passed 60 Node tests. WebKit at desktop and narrow widths
+exercised plan groups, search, attempt selection, archive and restore, draft
+comparison and shortened summary details. The host contract checker passed six
+approval and 14 retirement cases. Claude validated both manifests with its
+optional icon warning. Tests used local fixtures. Fresh paid worker runs and
+second-machine acceptance remain open. See [runtime compatibility](COMPATIBILITY.md).
+
 ## November 29 host plugin 0.2.7
 
 The packaged viewer passed 46 Node tests. On macOS, the default browser followed the

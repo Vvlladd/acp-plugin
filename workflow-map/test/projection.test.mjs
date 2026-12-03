@@ -285,3 +285,95 @@ test('gate records identify both run models and distinguish unresolved aliases',
   models.clear();
   assert.equal(details()['Run builder'], 'Claude Sonnet (configured alias)');
 });
+
+test('durable plan membership, host disposition and next actions survive an empty event window', () => {
+  const revision = 'b'.repeat(40);
+  const { runs, history } = projectWorkflow({
+    runs: [
+      { runId: 'parent', status: 'blocked' },
+      { runId: 'child', planParentId: 'parent', planItemId: 'ios.1', status: 'externally_closed',
+        hostDelivery: { disposition: 'delivered', deliveredSha: revision, checksPassed: true,
+          remaining: ['manual_qa', 'merge', 'private evidence note'], detail: 'private evidence note' } },
+      { runId: 'record', status: 'blocked', hostDelivery: { disposition: 'recorded', checksPassed: true } },
+      { runId: 'old', status: 'externally_closed', hostDelivery: { disposition: 'superseded', checksPassed: false } },
+    ],
+    attempts: [{ runId: 'child', attemptId: 'first', status: 'failed' }, { runId: 'child', attemptId: 'second', status: 'failed' }],
+  });
+  const child = history.find(r => r.id === 'child');
+  assert.equal(child.planParentId, 'parent');
+  assert.equal(child.planItemId, 'ios.1');
+  assert.equal(child.attemptCount, 2);
+  assert.equal(child.hostDelivery.deliveredSha, revision);
+  assert.match(child.nextAction, /manual QA, merge/);
+  assert.match(history.find(r => r.id === 'parent').nextAction, /dependencies/);
+  assert.ok(runs.find(r => r.id === 'parent').nodes.some(n => n.targetRunId === 'child'));
+  assert.equal(runs.find(r => r.id === 'record').hostDelivery.checksPassed, false);
+  assert.match(runs.find(r => r.id === 'record').nextAction, /decide closure/);
+  assert.equal(runs.find(r => r.id === 'old').hostDelivery.disposition, 'superseded');
+  assert.ok(!JSON.stringify({ runs, history }).includes('private evidence note'));
+});
+
+test('old snapshots use only unambiguous plan events and prefer recorded identity', () => {
+  const { history } = projectWorkflow({
+    runs: [{runId: 'one', lastSeq: 4}, {runId: 'two'}, {runId: 'a'}, {runId: 'b'},
+      {runId: 'c', planParentId: 'two', planItemId: 'actual'}],
+    events: [
+      {runId:'one', seq:1, kind:'plan.item', itemId:'x', itemRunId:'a'},
+      {runId:'one', seq:2, kind:'plan.item', itemId:'y', itemRunId:'b'},
+      {runId:'two', seq:1, kind:'plan.item', itemId:'z', itemRunId:'b'},
+      {runId:'one', seq:3, kind:'plan.item', itemId:'wrong', itemRunId:'c'},
+      {runId:'one', seq:9, kind:'plan.item', itemId:'future', itemRunId:'a'},
+    ],
+  });
+  assert.equal(history.find(r => r.id === 'a').planParentId, 'one');
+  assert.equal(history.find(r => r.id === 'b').planParentId, undefined);
+  assert.equal(history.find(r => r.id === 'c').planParentId, 'two');
+});
+
+test('history index remains bounded and exposes an older graph on demand', () => {
+  const snapshot = { runs: Array.from({length:2001}, (_, i) => ({runId:'r'+String(i).padStart(4,'0')})) };
+  const view = projectWorkflow(snapshot);
+  assert.equal(view.runs.length, 100);
+  assert.equal(view.history.length, 2000);
+  assert.equal(view.historyOmitted, 1);
+  assert.equal(projectWorkflow(snapshot, [], new Map(), 'r1500').runs[0].id, 'r1500');
+});
+
+test('external verification stays with the human even when the lead has other decisions', () => {
+  const view = projectWorkflow({
+    runs: [{runId:'r', execution:{leadApprovalRunId:'r'}}],
+    gates: [{runId:'r', gateId:'check', kind:'external-verification', status:'pending'}],
+  });
+  assert.match(view.history[0].nextAction, /You .*review host checks in ACP/);
+  assert.equal(view.runs[0].nodes.find(n => n.gateId === 'check').awaitingLead, false);
+});
+
+test('changed host evidence stays historical and never labels earlier checks as current', () => {
+  const view = projectWorkflow({ runs: [{runId:'r', status:'blocked', hostDelivery:{
+    disposition:'recorded', stale:true, checksPassed:true, deliveredSha:'a'.repeat(40), remaining:['merge'],
+  }}] });
+  const row = view.history[0];
+  assert.equal(row.hostDelivery.checksPassed, false);
+  assert.equal(row.hostDelivery.stale, true);
+  assert.match(row.nextAction, /fresh host evidence/);
+  assert.doesNotMatch(row.nextAction, /closure|merge/);
+  assert.match(JSON.stringify(view.runs[0].nodes), /Historical evidence/);
+  assert.doesNotMatch(JSON.stringify(view.runs[0].nodes), /Reported passing/);
+});
+
+test('show draft and summary provenance without copying private evidence into the map', () => {
+  const { runs } = projectWorkflow({
+    runs: [{ runId: 'r', status: 'externally_closed', hostDelivery: {
+      disposition: 'delivered', deliveredSha: 'a'.repeat(40), checksPassed: true,
+      draft: { head: 'b'.repeat(40), patchVerified: true, matchesFrozenInventory: false },
+      target: { worktree: '/private/fixture' },
+    } }],
+    attempts: [{ runId: 'r', attemptId: 'a', status: 'failed',
+      summaryRepair: { originalChars: 4800, detail: '/private/fixture' } }],
+  });
+  const details = JSON.stringify(runs[0].nodes);
+  assert.ok(details.includes('a'.repeat(40)) && details.includes('b'.repeat(40)));
+  assert.match(details, /Differs from frozen source/);
+  assert.match(details, /Shortened from 4800 characters/);
+  assert.doesNotMatch(details, /private\/fixture/);
+});

@@ -871,3 +871,81 @@ body {
 .edge {
   pointer-events: stroke;
 }
+
+#runs {
+  width: min(350px, 42%);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+#runPicker {
+  width: min(650px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+}
+#runPicker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.picker-heading, #runFilters, .run-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.picker-heading { justify-content: space-between; }
+.picker-heading h2, #pickerNotice, .archive-note { margin: 0; }
+#runSearch {
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid #536073;
+  background: var(--bg);
+  color: var(--text);
+  padding: 10px 12px;
+  font: inherit;
+}
+#runSearch:focus-visible { outline: 2px solid var(--purple); }
+#runFilters button { flex: 1; padding: 7px 4px; }
+#runFilters button[aria-pressed="true"] {
+  color: #1a142e;
+  background: var(--purple);
+  border-color: var(--purple);
+}
+#pickerNotice, .archive-note, .run-row small { font-size: 12px; color: #b5c0cf; }
+#runList { min-height: 92px; overflow-y: auto; overscroll-behavior: contain; padding: 5px; }
+.run-group {
+  background: #151a23;
+  border: 1px solid #353e50;
+  border-radius: 12px;
+  padding: 8px;
+  margin-bottom: 10px;
+}
+.run-heading { align-items: flex-start; }
+.run-open, .disclosure, .attempt-link {
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+.run-open { flex: 1; min-width: 0; padding: 9px; }
+.run-open[aria-current="true"] { border-color: var(--purple); background: #29253e; }
+.run-open > * { display: block; }
+.run-open small { margin: 3px 0; }
+.run-state { font-size: 12px; color: #d0c8ff; }
+.next-action { font-size: 13px; color: var(--amber); margin-top: 3px; }
+.archive, .disclosure, .attempt-link { font-size: 12px; }
+.archive { margin-top: 6px; }
+.disclosure { color: #cfbfff; }
+.disclosure:disabled { opacity: 1; }
+.attempt-link { display: block; margin-left: 10px; color: #c7cfdf; }
+.plan-children { border-left: 2px solid #504c70; margin: 4px 0 6px 14px; padding-left: 8px; }
+.plan-children .run-row + .run-row { margin-top: 9px; }
+@media (max-width: 800px) {
+  #runs { width: 100%; }
+  #runPicker { padding: 14px; gap: 8px; }
+  #runFilters { gap: 4px; font-size: 12px; }
+  .plan-children { margin-left: 5px; padding-left: 4px; }
+  .archive { padding: 7px; }
+}

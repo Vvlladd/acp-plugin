@@ -30,6 +30,13 @@ def item(run="run-42", lineage="lineage-7", sequence=81):
     }
 
 
+def external_item():
+    return {
+        **item(), "integratedSha": None, "draftSha": "a" * 40, "deliveredSha": "b" * 40,
+        "evidenceHash": "c" * 64, "reason": "external delivery recorded",
+    }
+
+
 class SocketFixture:
     def __init__(self, directory, repository, inventory, retire="success", filter_inventory=False):
         self.directory = directory
@@ -89,7 +96,11 @@ class SocketFixture:
                             return
                         params = request["params"]
                         expected = {"requestId", "runId", "lineageId", "expectedSeq", "worktree",
-                                    "branch", "integratedSha", "previewToken"}
+                                    "branch", "previewToken"}
+                        if self.inventory["items"][0].get("integratedSha") is None:
+                            expected.update({"draftSha", "deliveredSha", "evidenceHash"})
+                        else:
+                            expected.add("integratedSha")
                         if set(params) != expected:
                             response = {"jsonrpc": "2.0", "id": request["id"],
                                         "error": {"code": -32602, "message": "invalid retirement fields"}}
@@ -214,6 +225,69 @@ class RetentionContractTests(unittest.TestCase):
         self.assertEqual([call[0] for call in self.fixture.calls],
                          ["hello", "retention.inventory", "retention.retire"])
         self.assertEqual(len(set(self.fixture.connections)), 1)
+
+    def test_external_retirement_binds_both_revisions_without_an_integration_receipt(self):
+        target = external_item()
+        self.start({"items": [target], "truncated": False})
+        process = subprocess.Popen(self.command("retire", "--run-id", "run-42",
+                                                "--lineage-id", "lineage-7"),
+                                   text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, pass_fds=(self.fixture.client.fileno(),))
+        envelope = json.loads(process.stdout.readline())
+        self.assertEqual(envelope["item"], target)
+        answer = {"decision": "retire", "requestId": envelope["requestId"], "preview": target}
+        stdout, stderr = process.communicate(json.dumps(answer) + "\n", timeout=5)
+        self.assertEqual(process.returncode, 0, stderr)
+        outcome = json.loads(stdout)
+        request = outcome["request"]
+        self.assertNotIn("integratedSha", request)
+        for key in ("draftSha", "deliveredSha", "evidenceHash"):
+            self.assertEqual(request[key], target[key])
+        self.assertEqual(request["previewToken"], target["confirmationToken"])
+        self.assertEqual(request["expectedSeq"], target["seq"])
+        self.assertEqual(self.fixture.calls[-1], ("retention.retire", request))
+        self.assertFalse(outcome["outcome"]["diskSpaceReclaimed"])
+
+    def test_mixed_or_incomplete_external_identity_never_prompts(self):
+        omitted = external_item()
+        del omitted["integratedSha"]
+        for target in (
+            omitted,
+            {**external_item(), "integratedSha": "b" * 40},
+            {**item(), "draftSha": "a" * 40},
+            {**item(), "integratedSha": None},
+            {**external_item(), "draftSha": "a" * 39},
+            {**external_item(), "deliveredSha": "z" * 40},
+            {**external_item(), "evidenceHash": "c" * 63},
+        ):
+            with self.subTest(target=target):
+                self.start({"items": [target], "truncated": False})
+                result = subprocess.run(self.command("retire", "--run-id", "run-42"),
+                                        text=True, input="", capture_output=True, timeout=5,
+                                        pass_fds=(self.fixture.client.fileno(),))
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("retention.retire", [call[0] for call in self.fixture.calls])
+                self.doCleanups()
+
+    def test_external_retirement_refuses_a_changed_revision_or_evidence_after_preview(self):
+        for field in ("draftSha", "deliveredSha", "evidenceHash", "integratedSha"):
+            with self.subTest(field=field):
+                self.start({"items": [external_item()], "truncated": False})
+                process = subprocess.Popen(self.command("retire", "--run-id", "run-42"),
+                                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                           stderr=subprocess.PIPE,
+                                           pass_fds=(self.fixture.client.fileno(),))
+                envelope = json.loads(process.stdout.readline())
+                preview = envelope["item"]
+                preview[field] = "d" * (64 if field == "evidenceHash" else 40)
+                answer = {"decision": "retire", "requestId": envelope["requestId"],
+                          "preview": preview}
+                _, stderr = process.communicate(json.dumps(answer) + "\n", timeout=5)
+                self.assertEqual(process.returncode, 2)
+                self.assertIn("does not exactly match", stderr)
+                self.assertNotIn("retention.retire", [call[0] for call in self.fixture.calls])
+                self.doCleanups()
 
     def test_background_host_answer_file_keeps_the_original_connection(self):
         self.start()

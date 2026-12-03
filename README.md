@@ -22,6 +22,19 @@ macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLA
 
 ## Open the local workflow map
 
+With plugin 0.2.8 on macOS, the map opens after ACP accepts a build, a plan
+with workers or an audit. The new tab selects the submitted run. Follow-ups reuse the
+viewer. Say **“no preview”** to skip it. Closing the last tab lets an automatic viewer
+exit after 90 seconds. Work continues if the map cannot open.
+
+In the viewer, **Runs** groups plans, work items and attempts. Search by
+title, ID, date or host commit. Archive hides a row and can be undone. Pending
+decisions remain visible. The matching source runtime checks team availability,
+preserves oversized worker summaries and lets a person record host delivery,
+close the run and decide worktree retirement separately. These changes need a
+compatible CLI and running daemon. The November binary lacks these additions.
+See [compatibility](docs/COMPATIBILITY.md) and [finding a run](workflow-map/README.md#find-a-run-in-the-updated-source-viewer).
+
 In your project’s Codex chat, say **“Use ACP to open the live workflow map for this repo.”**
 In Claude Code, type **`/acp:acp map`**. On macOS the host opens a paired page in your
 browser. The page shows the lead, builders, messages and decisions for that repository.
@@ -40,8 +53,10 @@ shows the animated handoff from the lead to the builder and the human integratio
 ## Choose a workflow in Codex or Claude
 
 In a fresh local chat, invoke the **acp-control-plane** skill in Codex or type `/acp:acp`
-in Claude Code. For a new task with no workflow specified, the skill asks **How should we
-run this task?** in the host’s question picker. Hosts without a picker ask in chat.
+in Claude Code. For a new task with no workflow specified, the skill asks whether to use QRSPI
+in the same picker as the other choices. Hosts without a picker ask in chat. Skip QRSPI
+by choosing another workflow. Saying **“ACP, lead approves”** goes straight to delegation
+and the named run's confirmation.
 
 | Choose | Who does the work and who decides |
 |---|---|

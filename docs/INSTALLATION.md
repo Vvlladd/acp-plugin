@@ -9,6 +9,12 @@ analyzer. **The Mac app and Rust toolchain are not required.** Provider access i
 The installer preserves quarantine and does not bypass Gatekeeper. If execution is blocked, stop
 and use a later signed/notarized release. See [signing status](SIGNING.md).
 
+**Plugin 0.2.8** opens the map after delegation on macOS. For team preflight,
+summary repair, durable plan grouping and external delivery, use the
+[updated source build](https://github.com/Vvlladd/acp-core/blob/main/docs/INSTALLATION.md)
+and then install the host plugin in step 2. Quick setup still installs the
+November binary. Check [compatibility](COMPATIBILITY.md) before changing owners.
+
 ## Quick setup — runtime and one host
 
 After cloning this repository and reviewing both scripts:
