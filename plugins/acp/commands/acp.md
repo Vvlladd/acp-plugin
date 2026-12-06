@@ -14,8 +14,10 @@ watching and shutdown procedures. That shared skill is the complete operating co
 For `map`, `preview`, or a request to watch the live workflow, follow **Open the local workflow map** in the skill.
 
 After ACP accepts delegated work, follow **Preview after delegation** in the shared skill.
-Honor “no preview”. Skip QRSPI when declined or when an ACP approval mode is already
-selected. Lead decisions still require explicit per-run authorization.
+Honor “no preview”. Use QRSPI only when selected. Its optional lead phase decisions
+require an explicit choice. ACP integration authority needs a separate per-run grant.
+Route explicit audits directly to **Audit existing work**. Use the one-run reviewer
+when requested and reconcile lost replies before taking further action.
 
 This Claude conversation keeps its model. On a bare invocation or a new task with no
 workflow choice, follow **Choose a workflow** in the shared skill. Explicit setup, status

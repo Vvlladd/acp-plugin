@@ -87,6 +87,21 @@ def check_confirmation_contract():
     return len(MANUAL_SCENARIOS)
 
 
+def check_audit_contract(skill):
+    # The helper is executable offline. Native chooser behavior has a separate manual matrix.
+    for phrase in ("QRSPI · I approve", "QRSPI · lead decides", "ACP · lead approves",
+                   "auditOptionsVersion", "auditReviewer", "inspectImages", "coverage.inspectedImages",
+                   "scripts/audit_recovery.py", "verifyReplayConditions", "expectedChecks", "guardedAudit"):
+        require(phrase in skill, f"Missing workflow instruction: {phrase}")
+    completed = subprocess.run([sys.executable, "-B", "tests/test_audit_recovery.py"],
+                               cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=60)
+    require(completed.returncode == 0, "Audit recovery tests failed:\n" + completed.stdout)
+    match = re.search(r"Ran (\d+) tests?", completed.stdout)
+    require(match is not None and int(match.group(1)) > 0, "Missing audit recovery tests")
+    return int(match.group(1))
+
+
 def run_native_contract_tests():
     helper = (ROOT / "plugins/acp/scripts/approval_contract.py").read_text()
     for forbidden in ("import subprocess", "import os", "os.system", "Popen(", "acp gate"):
@@ -220,6 +235,7 @@ def main():
         require("Preview after delegation" in section, f"Missing preview handoff in {heading}")
 
     scenarios = check_confirmation_contract()
+    audit_tests = check_audit_contract(skill)
     contract_tests = run_native_contract_tests()
     retention_tests = run_retention_contract_tests()
 
@@ -253,6 +269,7 @@ def main():
     print(json.dumps({"ok": True, "files": len(actual), "localLinks": link_count,
                       "pluginVersion": portable["version"], "manualConfirmationScenariosListed": scenarios,
                       "nativeApprovalContractTests": contract_tests,
+                      "auditRecoveryTests": audit_tests,
                       "retentionContractTests": retention_tests,
                       "runtimeIncluded": False}, indent=2))
 

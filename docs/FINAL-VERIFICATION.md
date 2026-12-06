@@ -1,10 +1,30 @@
 # Free preview verification
 
+## December 6 runtime and plugin 0.2.10
+
+The [0.1.2 preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.2-preview.20261206)
+includes the CLI and Swift analyzer. The [installer pin](runtime-release.json)
+records the public source revision and archive checksum. Upgrade history readers
+before creating v2 audits or debates. See [compatibility](COMPATIBILITY.md).
+
+On Apple Silicon with macOS 27.2.1, the core passed 856 Rust tests with 10 ignored,
+warnings-denied Clippy, five Swift tests and the analyzer sandbox probe. The packaged
+Swift Review walkthrough passed. All 314 internal checksums and both ad hoc signatures
+verified. All six installer checks passed, including quarantine preservation.
+
+The packaged CLI completed a 183-path comparison with four binary images, a one-run
+reviewer and an unchanged saved team. A repeated request recovered the same run.
+Both debate directions completed a one-round exchange. These tests used fake providers.
+They do not establish provider availability or visual accuracy.
+
+The packaged viewer passed 64 tests. Claude validated both manifests with an optional
+icon warning. Developer ID signing, notarization and a second Mac remain unverified.
+
 ## December 3 runtime and plugin 0.2.9
 
 The [December Apple Silicon release](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.1-preview.20261203)
-contains CLI 0.1.1 and the matching Swift analyzer. The [installer pin](runtime-release.json)
-identifies the exact ZIP, SHA-256 and public source revision. On macOS 27.2.1 the
+contains CLI 0.1.1 and the matching Swift analyzer. The [historical installer pin](https://github.com/Vvlladd/acp-plugin/blob/v0.2.9/docs/runtime-release.json)
+identifies that ZIP, SHA-256 and public source revision. On macOS 27.2.1 the
 public download passed the installer and all 314 internal checksums. Both ad hoc
 signatures verified. The installer suite passed six cases including preservation
 of browser quarantine. The packaged advisory Swift Review walkthrough passed.
