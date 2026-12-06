@@ -1,9 +1,9 @@
 {
-  "releaseId": "0.1.1-preview.20261203",
-  "tag": "runtime-v0.1.1-preview.20261203",
-  "asset": "ACP-runtime-0.1.1-preview.20261203-macos-arm64.zip",
-  "downloadUrl": "https://github.com/Vvlladd/acp-core/releases/download/runtime-v0.1.1-preview.20261203/ACP-runtime-0.1.1-preview.20261203-macos-arm64.zip",
-  "sha256": "bebb9c522cd06e5c6f52e9107fc5c5ddc6fef371556c9f3c4b8bf1ac3ca3c176",
+  "releaseId": "0.1.2-preview.20261206",
+  "tag": "runtime-v0.1.2-preview.20261206",
+  "asset": "ACP-runtime-0.1.2-preview.20261206-macos-arm64.zip",
+  "downloadUrl": "https://github.com/Vvlladd/acp-core/releases/download/runtime-v0.1.2-preview.20261206/ACP-runtime-0.1.2-preview.20261206-macos-arm64.zip",
+  "sha256": "55b69c35a3ef13a3f1185f484bd212f3d057de3c5b6f5fe40767b075fb52abb3",
   "architecture": "arm64",
   "minimumMacOS": "26",
   "testedMacOS": "27.2.1",
@@ -12,5 +12,5 @@
   "license": "MIT",
   "sourceRepository": "https://github.com/Vvlladd/acp-core",
   "analyzerArchitecture": "arm64",
-  "sourceRevision": "5a89cb6efa570b26a0ae3bb8a628bc4f345b927c"
+  "sourceRevision": "63a274a77fd3069d1b062d96ef5c942beb883491"
 }

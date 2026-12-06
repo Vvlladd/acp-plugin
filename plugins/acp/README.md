@@ -4,8 +4,7 @@ This MIT package teaches a local Claude Code or Codex host to operate a separate
 daemon. Read [the shared skill](skills/acp-control-plane/SKILL.md) for the operating contract.
 The [Claude command](commands/acp.md) is a thin entry point to that same workflow.
 The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
-run a read-only debate with the other provider's model. Debates need a runtime newer
-than the pinned December 3 preview.
+run a read-only debate with the other provider's model. The pinned 0.1.2 runtime includes debates.
 
 The compiled daemon and matching analyzer are external dependencies, not included or licensed
 by this package. The original conversation stays the lead. Human approval is the default; a
@@ -22,7 +21,11 @@ the live workflow map for this repo.”** The host starts the bundled Node.js se
 the page on this Mac. Choose **Explore example** for a preview or follow a real run once
 the repository daemon is connected. [Launch instructions](skills/acp-control-plane/SKILL.md#open-the-local-workflow-map)
 
-Distribution package version: **0.2.9**. Shared skill contract: **0.9.1**. They are independent
+The shared skill offers [QRSPI phase decisions](skills/acp-control-plane/SKILL.md#choose-a-workflow)
+and [one-run audit reviewers](skills/acp-control-plane/SKILL.md#audit-existing-work).
+Use a matching 0.1.2 CLI and daemon for the audit options.
+
+Distribution package version: **0.2.10**. Shared skill contract: **0.10.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

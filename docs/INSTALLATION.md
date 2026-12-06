@@ -1,6 +1,6 @@
 # Install the free daemon and plugin
 
-The [compiled runtime preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.1-preview.20261203)
+The [compiled runtime preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.2-preview.20261206)
 is available for Apple Silicon Macs running macOS 26 or later. Local checks ran on macOS 27;
 second-machine and broader OS acceptance remain pending. It includes the daemon/CLI and matching
 analyzer. **The Mac app and Rust toolchain are not required.** Provider access is your own.
@@ -9,9 +9,11 @@ analyzer. **The Mac app and Rust toolchain are not required.** Provider access i
 The installer preserves quarantine and does not bypass Gatekeeper. If execution is blocked, stop
 and use a later signed/notarized release. See [signing status](SIGNING.md).
 
-**Plugin 0.2.9** opens the map after delegation on macOS. Quick setup installs CLI
-0.1.1 and its matching helper. This pair includes team preflight, summary repair,
-durable plan grouping, host delivery, system Trash retirement and local reports.
+**Plugin 0.2.10** opens the map after delegation on macOS. Quick setup installs CLI
+0.1.2 and its matching helper. This pair includes team preflight, summary repair,
+debates, one-run reviewers, bounded audit batches and optional image review.
+Upgrade all history readers before recording a debate or a new audit snapshot.
+Older owners can refuse that repository history.
 Updating a host plugin alone leaves the runtime unchanged. Check
 [compatibility](COMPATIBILITY.md) before changing an existing repository owner.
 
@@ -53,7 +55,7 @@ another installation. It uses built-in macOS tools; no Python or Cargo is needed
 The original core and plugin are MIT; keep their license and bundled third-party notices.
 Read the [runtime license](RUNTIME-TERMS.md).
 
-For an already downloaded ZIP, pass `--archive /absolute/path/to/ACP-runtime-0.1.1-preview.20261203-macos-arm64.zip`.
+For an already downloaded ZIP, pass `--archive /absolute/path/to/ACP-runtime-0.1.2-preview.20261206-macos-arm64.zip`.
 For a different install location, pass `--install-root /absolute/path/outside/your/repositories`.
 Existing version folders are refused. The [release manifest](runtime-release.json) records the
 asset URL, architecture, tested OS and checksum.
@@ -61,7 +63,7 @@ asset URL, architecture, tested OS and checksum.
 With the default location, activate it in this terminal:
 
 ```sh
-export PATH="$HOME/Library/Application Support/ACP/runtimes/0.1.1-preview.20261203:$PATH"
+export PATH="$HOME/Library/Application Support/ACP/runtimes/0.1.2-preview.20261206:$PATH"
 command -v acp
 acp --version
 ```
@@ -141,7 +143,7 @@ between the host and optional app is not promised.
 Update the runtime and host separately. From an updated copy of this repository,
 run `bash scripts/install-runtime.sh` to install the new CLI and helper alongside
 the previous pair. Use the printed PATH and verify `acp --version`. For this
-preview it should print `acp 0.1.1`. Coordinate with anyone using the repository
+preview it should print `acp 0.1.2`. Coordinate with anyone using the repository
 before stopping an older owner. After a safe restart, check `acp team preflight`
 for matching CLI and owner versions.
 

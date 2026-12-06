@@ -392,3 +392,67 @@ test('show draft and summary provenance without copying private evidence into th
   assert.match(details, /Shortened from 4800 characters/);
   assert.doesNotMatch(details, /private\/fixture/);
 });
+
+function auditDetails(run) {
+  const graph = projectWorkflow({ runs: [{ runId: 'audit', ...run }] }, []).runs[0];
+  assert.doesNotMatch(JSON.stringify(graph), /PRIVATE/);
+  return Object.fromEntries(graph.nodes.find(n => n.kind === 'run').details.map(d => [d.label, d.value]));
+}
+
+test('audit details distinguish results, gaps and worker-reported views without exposing paths or prose', () => {
+  const first = 'a'.repeat(64), second = 'b'.repeat(64);
+  const images = ['PRIVATE-1.png', 'PRIVATE-2.png'];
+  const run = {
+    execution: { mode: 'audit', inspectImages: true, steps: { review: true, security: true },
+      assignments: { reviewer: { provider: 'claude', model: 'opus' } } },
+    audit: {
+      snapshot: { version: 2, files: images, evidence: { binaryFiles: 2, imageFiles: images,
+        batches: [{diffHash: first}, {diffHash: second}] } },
+      checks: [{role:'reviewer', batch:1, diffHash:first, outcome:'blocked',
+        coverage:{inspectedImages:[images[0]], skipped:['PRIVATE reason']}}],
+    },
+  };
+  let details = auditDetails(run);
+  assert.equal(details['Audit reviewer'], 'Claude Opus (configured alias)');
+  assert.equal(details['Binary files'], '2 with metadata');
+  assert.equal(details['Code review'], '1 of 2 batch results · 1 blocked · 1 gap reported');
+  assert.equal(details['Security review'], '0 of 2 batch results');
+  assert.equal(details['Visual inspection'], 'Reviewer reported viewing 1 of 2 eligible images');
+  assert.equal(details['Decision authority'], undefined);
+  run.audit.checks[0].coverage = {inspectedImages:images, skipped:[]};
+  run.audit.checks[0].outcome = 'pass';
+  run.audit.checks.push({role:'reviewer', batch:2, diffHash:second, outcome:'fail',
+    coverage:{inspectedImages:[], skipped:[]}});
+  details = auditDetails(run);
+  assert.equal(details['Code review'], '2 of 2 batch results · 1 failed');
+  assert.equal(details['Visual inspection'], 'Reviewer reported viewing 2 of 2 eligible images');
+  run.execution.inspectImages = false;
+  assert.equal(auditDetails(run)['Visual inspection'], 'Metadata only');
+  run.execution.steps.verify = true;
+  run.audit.snapshot.diffHash = second;
+  assert.equal(auditDetails(run).Tests, 'No matching result');
+  run.audit.checks.push({role:'verifier', diffHash:second, outcome:'nothing_to_run'});
+  assert.equal(auditDetails(run).Tests, 'nothing to run');
+});
+
+test('unknown, duplicate or mismatched audit evidence cannot inflate coverage', () => {
+  const diffHash = 'a'.repeat(64);
+  const run = { execution:{mode:'audit', inspectImages:true, steps:{review:true}}, audit:{
+    snapshot:{version:2, files:['PRIVATE.png'], evidence:{binaryFiles:1, imageFiles:['PRIVATE.png'], batches:[{diffHash}]}},
+    checks:[{role:'reviewer', batch:1, diffHash:'b'.repeat(64), outcome:'pass',
+      coverage:{inspectedImages:['PRIVATE.png'], skipped:[]}}],
+  }};
+  assert.equal(auditDetails(run)['Code review'], 'Inconsistent batch evidence');
+  assert.equal(auditDetails(run)['Visual inspection'], 'Coverage unavailable');
+  run.audit.checks[0].diffHash = diffHash;
+  run.audit.checks[0].coverage.inspectedImages.push('PRIVATE.png');
+  assert.equal(auditDetails(run)['Visual inspection'], 'Coverage unavailable');
+  run.audit.checks.push(run.audit.checks[0]);
+  assert.equal(auditDetails(run)['Code review'], 'Inconsistent batch evidence');
+  run.audit.snapshot = {version:1, files:['PRIVATE.png']};
+  assert.equal(auditDetails(run)['Audit coverage'], 'Legacy snapshot without batch coverage');
+  run.audit.snapshot = {version:2, files:[], evidence:{batches:[]}};
+  assert.equal(auditDetails(run)['Audit coverage'], 'No changes to inspect');
+  delete run.audit;
+  assert.equal(auditDetails(run)['Audit coverage'], 'Snapshot unavailable');
+});

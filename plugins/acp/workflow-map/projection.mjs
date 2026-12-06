@@ -96,6 +96,76 @@ function modelName(agent, reportedId) {
   return typed(agent.model);
 }
 
+// Project only counts and closed outcomes. Keep filenames, hashes and worker prose local.
+function batchResults(checks, batches, role) {
+  const matched = new Map();
+  let failed = 0, blocked = 0, gaps = 0;
+  for (const check of array(checks).filter(c => c?.role === role)) {
+    if (!Number.isInteger(check.batch)) return { value: 'Inconsistent batch evidence' };
+    const hash = batches[check.batch - 1]?.diffHash;
+    if (matched.has(check.batch) ||
+        typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash) || hash !== check.diffHash ||
+        !['pass', 'fail', 'blocked'].includes(check.outcome)) {
+      return { value: 'Inconsistent batch evidence' };
+    }
+    matched.set(check.batch, check);
+    if (check.outcome === 'fail') failed++;
+    if (check.outcome === 'blocked') blocked++;
+    gaps += array(check.coverage?.skipped).length;
+  }
+  const parts = [`${matched.size} of ${batches.length} batch results`];
+  if (failed) parts.push(`${failed} failed`);
+  if (blocked) parts.push(`${blocked} blocked`);
+  if (gaps) parts.push(`${gaps} gap${gaps === 1 ? '' : 's'} reported`);
+  return { value: parts.join(' · '), first: matched.get(1) };
+}
+
+function visualCoverage(requested, images, first) {
+  if (!requested) return 'Metadata only';
+  if (Array.isArray(images) && images.length === 0) return 'No eligible target images';
+  const seen = first?.coverage?.inspectedImages;
+  if (!Array.isArray(images) || !Array.isArray(seen)) return 'Coverage unavailable';
+  const eligible = new Set(images);
+  if (eligible.size !== images.length || new Set(seen).size !== seen.length ||
+      seen.some(path => typeof path !== 'string' || !eligible.has(path))) return 'Coverage unavailable';
+  return `Reviewer reported viewing ${seen.length} of ${images.length} eligible images`;
+}
+
+function auditDetails(run) {
+  const { steps, assignments, inspectImages } = run.execution;
+  const snapshot = run.audit?.snapshot, evidence = snapshot?.evidence;
+  const details = [];
+  if (steps?.review && assignments?.reviewer)
+    details.push({ label: 'Audit reviewer', value: modelName(assignments.reviewer) });
+  const unavailable = value => [...details, { label: 'Audit coverage', value }];
+  if (!snapshot) return unavailable('Snapshot unavailable');
+  if (snapshot.version === 1) return unavailable('Legacy snapshot without batch coverage');
+  if (snapshot.version !== 2 || !Array.isArray(snapshot.files) || !Array.isArray(evidence?.batches))
+    return unavailable('Coverage unavailable');
+  if (!snapshot.files.length && !evidence.batches.length) return unavailable('No changes to inspect');
+  if (!snapshot.files.length || !evidence.batches.length) return unavailable('Inconsistent batch evidence');
+  if (Number.isSafeInteger(evidence.binaryFiles) && evidence.binaryFiles >= 0)
+    details.push({ label: 'Binary files', value: `${evidence.binaryFiles} with metadata` });
+  if (steps?.verify) {
+    const tests = array(run.audit.checks).filter(c => c?.role === 'verifier');
+    const test = tests[0];
+    const recorded = tests.length === 1 && typeof snapshot.diffHash === 'string' &&
+      test.diffHash === snapshot.diffHash && ['pass', 'fail', 'blocked', 'nothing_to_run'].includes(test.outcome);
+    details.push({ label: 'Tests', value: recorded ? test.outcome.replaceAll('_', ' ') : 'No matching result' });
+  }
+  for (const [enabled, role, label] of [
+    [steps?.review, 'reviewer', 'Code review'],
+    [steps?.security, 'security', 'Security review'],
+  ]) {
+    if (!enabled) continue;
+    const result = batchResults(run.audit.checks, evidence.batches, role);
+    details.push({ label, value: result.value });
+    if (role === 'reviewer')
+      details.push({ label: 'Visual inspection', value: visualCoverage(inspectImages, evidence.imageFiles, result.first) });
+  }
+  return details;
+}
+
 // A plan owns a child only through the daemon's durable link or an unambiguous
 // recorded item. A shared title, lead, branch or creation time proves nothing.
 function planMembership(runs, eventsByRun) {
@@ -332,7 +402,9 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
             : hostDelivery.checksPassed ? 'Reported passing' : 'Passing checks unconfirmed' },
         ] : []),
         ...(nextAction ? [{ label: 'Next action', value: nextAction }] : []),
-        { label: 'Decision authority', value: identifier(run.execution?.leadApprovalRunId) ? 'Lead approved for this run' : 'Human approval by default' },
+        ...(run.execution?.mode === 'audit' ? auditDetails(run) : [
+          { label: 'Decision authority', value: identifier(run.execution?.leadApprovalRunId) ? 'Lead approved for this run' : 'Human approval by default' },
+        ]),
       ],
     });
     const owner = run.execution?.leadOwnerRunId || id;

@@ -10,7 +10,7 @@ MIT. Live runs need the installed daemon. The optional Mac app remains private a
 required. Provider access and usage come from your own accounts.
 
 **Release status:** the free compiled daemon/helper is available as an
-[Apple Silicon preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.1-preview.20261203).
+[Apple Silicon preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.2-preview.20261206).
 The Mac app is optional and is not included. This preview is ad hoc signed and **not notarized**;
 macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLATION.md) and
 [signing status](docs/SIGNING.md) before installing.
@@ -22,7 +22,7 @@ macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLA
 
 ## Open the local workflow map
 
-With plugin 0.2.9 on macOS, the map opens after ACP accepts a build, a plan
+With plugin 0.2.10 on macOS, the map opens after ACP accepts a build, a plan
 with workers or an audit. The new tab selects the submitted run. Follow-ups reuse the
 viewer. Say **“no preview”** to skip it. Closing the last tab lets an automatic viewer
 exit after 90 seconds. Work continues if the map cannot open.
@@ -61,22 +61,21 @@ repository. [Update an existing plugin](docs/INSTALLATION.md#update-rollback-and
 
 ## Choose a workflow in Codex or Claude
 
-In a fresh local chat, invoke the **acp-control-plane** skill in Codex or type `/acp:acp`
-in Claude Code. For a new task with no workflow specified, the skill asks whether to use QRSPI
-in the same picker as the other choices. Hosts without a picker ask in chat. Skip QRSPI
-by choosing another workflow. Saying **“ACP, lead approves”** goes straight to delegation
-and the named run's confirmation.
+In a local chat, invoke **acp-control-plane** in Codex or type `/acp:acp` in Claude Code.
+Name your workflow to skip the picker. The skill asks only for choices you left open.
 
 | Choose | Who does the work and who decides |
 |---|---|
 | Direct coding | Your current chat implements the task with its native tools. |
-| QRSPI | You approve the requirements, research, design and task plan before implementation, then review each completed task. |
+| QRSPI · I approve | You review each phase and completed task. This is the default for “use QRSPI”. |
+| QRSPI · lead decides | The lead records each review, fixes issues and continues within your scope. You can take decisions back at any time. |
 | ACP · I approve | The lead delegates to ACP workers and brings you the checked change for approval. |
 | ACP · lead approves | After you confirm the named run in macOS, the lead can decide plans and approve the verified local worktree commit. Escalations still come to you. |
 
-**When you want to shape the work up front**, choose QRSPI in the picker or say
-**“Use QRSPI for this feature.”** Install the separate QRSPI plugin in your host to use
-this option. Its phase approvals stay with you. [QRSPI plugin](https://github.com/Vvlladd/qrspi-orchestrator)
+For example, say **“Use QRSPI. Let the lead decide phases through testing and use local
+models where available.”** The lead keeps the research, design, plan and verification
+records. You retain separate control over commits, releases and any wider permissions.
+Both QRSPI choices use the [QRSPI plugin](https://github.com/Vvlladd/qrspi-orchestrator).
 
 **When you want to delegate a defined task**, you can say **“Keep Claude as lead, use Codex
 as the builder, run the tests, and let the lead approve this run.”** Suppose Codex edits a
@@ -86,6 +85,23 @@ If the lead retries after losing the reply, it gets the original commit back.
 [Per-run approval contract](https://github.com/Vvlladd/acp-core/blob/5a38b0965cbf7617a7ad81162faa360d3fd4ac77/docs/PROTOCOL.md#lead-approval-for-one-run)
 
 Ordinary chats follow their existing project instructions. Status checks and follow-ups continue directly.
+
+## Choose a reviewer for one audit
+
+With the matching source CLI and daemon, you can say
+**“Use ACP to audit changes from v1.2 to v1.3 with Claude Opus this time.
+Check the release text and inspect changed images visually.”**
+
+ACP keeps your saved team, carries over enabled tests and Security review, and
+records the actual reviewer for this audit. Omit the visual request to review
+binary metadata only. Large text changes can require multiple worker attempts.
+The lead reports finished batches, images the reviewer says it viewed and gaps.
+After a lost reply the host checks durable history before taking further action.
+
+Select the task card in the map to see batch results and reported image counts.
+The pinned 0.1.2 preview includes these audit options. Even an empty v2
+audit requires compatible history readers going forward. Check the
+[compatibility guide](docs/COMPATIBILITY.md) and [audit procedure](plugins/acp/skills/acp-control-plane/SKILL.md#audit-existing-work).
 
 ## Debate another model
 
@@ -100,9 +116,7 @@ the recorded spend. You decide; the host never declares itself the winner. A deb
 files, changes no saved team and approves nothing. Read-only does not confine reads, so keep
 secrets out of the topic. [Debate skill](plugins/acp/skills/acp-debate/SKILL.md)
 
-**Runtime requirement:** debates need an ACP runtime newer than the pinned December 3 preview
-(`0.1.1-preview.20261203`), which does not include them. With that runtime the skill reports that
-debates are unavailable and stops. Once a repository's state directory holds a debate, an older
+Use the matching 0.1.2 CLI and daemon for debates. Once a repository's state directory holds a debate, an older
 daemon refuses to start on that history. See [compatibility](docs/COMPATIBILITY.md).
 
 ```mermaid
