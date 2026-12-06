@@ -15,8 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # These reviewed README assets are the only binary files in the source inventory.
 README_MEDIA = {
+    "docs/media/workflow-builder-inspector.png": "74e67cb155a8fa1427c7db8403b4bdef43ee14ef173d3f17bd69d68cb4bef692",
+    "docs/media/workflow-map.mov": "62c86458b841ace9723a65159d692af2a0a5d76736513f697638f20398d05acf",
     "docs/media/workflow-map.mp4": "9aba922830b36ff50fa48c6cb2ec24b362170856991f5e83587b280c736e885b",
     "docs/media/workflow-map.png": "3dbd6b09c743d8128c47ba393ca8cf4188abbad0ccab2aa6058366b452d3959a",
+    "docs/media/workflow-running.png": "188910b10a71630cceccd60b7b7a832f717112d3babdd7ec5c6b14407a88fecf",
 }
 
 

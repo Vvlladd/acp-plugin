@@ -27,6 +27,20 @@ with workers or an audit. The new tab selects the submitted run. Follow-ups reus
 viewer. Say **“no preview”** to skip it. Closing the last tab lets an automatic viewer
 exit after 90 seconds. Work continues if the map cannot open.
 
+[Watch the six-second replay (MP4)](docs/media/workflow-map.mp4) · [Original screen recording (MOV)](docs/media/workflow-map.mov)
+
+In this simulated run, the lead asks a builder to create a welcome screen and
+delegates an accessibility review. The map shows which checks are running and
+why integration is still queued.
+
+[![The builder, verifier and accessibility review are running while integration waits for their results.](docs/media/workflow-running.png)](docs/media/workflow-running.png)
+
+Select **Builder** to follow the conversation. The reviewer caught a keyboard
+navigation issue. The builder fixed the tab order so the Start button receives
+focus. The change now awaits approval.
+
+[![The builder inspector shows the original task, the keyboard feedback and the fix beside the pending integration decision.](docs/media/workflow-builder-inspector.png)](docs/media/workflow-builder-inspector.png)
+
 In the viewer, **Runs** groups plans, work items and attempts. Search by
 title, ID, date or host commit. Archive hides a row and can be undone. Pending
 decisions remain visible. The December runtime checks team availability,
@@ -44,11 +58,6 @@ The viewer is bundled with host plugin **0.2.6 and later** and runs with Node.js
 with Node 24). For a checkout of 0.2.5 you can also run the viewer from the plugin
 repository. [Update an existing plugin](docs/INSTALLATION.md#update-rollback-and-uninstall) ·
 [Launch commands and troubleshooting](workflow-map/README.md#start)
-
-[![Example workflow map showing a completed builder and a pending human integration decision](docs/media/workflow-map.png)](docs/media/workflow-map.mp4)
-
-[Watch the example workflow map (6 seconds, MP4)](docs/media/workflow-map.mp4). The replay
-shows the animated handoff from the lead to the builder and the human integration decision.
 
 ## Choose a workflow in Codex or Claude
 
