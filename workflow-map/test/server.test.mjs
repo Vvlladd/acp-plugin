@@ -29,7 +29,9 @@ async function fixture({ wrongRepo = false, onBrowserSnapshot, idleMs, onIdle, i
     peers = new Set(),
     dropDecision = false,
     rejectDecision = false,
-    rejectAuthorization = false;
+    rejectAuthorization = false,
+    transcript = [{ seq: 2, attemptId: agentId, sender: 'lead', recipient: 'builder',
+      kind: 'task', text: 'private selected message', truncated: false }];
   const daemon = net.createServer((socket) => {
     peers.add(socket);
     socket.on('close', () => peers.delete(socket));
@@ -57,9 +59,7 @@ async function fixture({ wrongRepo = false, onBrowserSnapshot, idleMs, onIdle, i
           result = { runId, leadApproved: true };
         }
         if (frame.method === 'run.transcript') result = {
-          runId, agentId, historyIncomplete: true, nextAfterSeq: null,
-          messages: [{ seq: 2, attemptId: agentId, sender: 'lead', recipient: 'builder',
-            kind: 'task', text: 'private selected message', truncated: false }],
+          runId, agentId, historyIncomplete: true, nextAfterSeq: null, messages: transcript,
         };
         if (frame.method.startsWith('gate.')) {
           if (dropDecision) {
@@ -141,6 +141,7 @@ async function fixture({ wrongRepo = false, onBrowserSnapshot, idleMs, onIdle, i
       rejectDecision = value;
     },
     setRejectAuthorization(value) { rejectAuthorization = value; },
+    setTranscript(messages) { transcript = messages; },
     notify(e) {
       for (const p of peers)
         p.write(
@@ -274,6 +275,37 @@ test('rejected lead authorization can be retried', async (t) => {
   f.setRejectAuthorization(false);
   assert.equal((await post()).status, 200);
   assert.equal(f.calls.filter((c) => c.method === 'run.authorize_lead').length, 2);
+});
+test('a debate transcript shows debater turns and host rebuttals but still refuses unlisted parties', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const session = await f.pair();
+  await f.ready(session);
+  f.setStatus({
+    schemaVersion: 1,
+    runs: [{ runId, status: 'running', task: { title: 'Debate' }, lastSeq: 4, execution: { mode: 'debate' } }],
+    agents: [{ runId, agentId, role: 'debater' }],
+    gates: [],
+    events: [],
+  });
+  const message = (seq, sender, recipient, kind, text) =>
+    ({ seq, attemptId: agentId, sender, recipient, kind, text, truncated: false });
+  f.setTranscript([
+    message(2, 'lead', 'debater', 'task', 'Should the map stream over SSE or WebSocket?'),
+    message(3, 'debater', 'lead', 'result', 'Position: WebSocket. Argument: two-way control later.'),
+    message(4, 'lead', 'debater', 'followup', 'Round 2 of 3. One direction is enough today.'),
+  ]);
+  const post = () => f.request(`/api/runs/${runId}/transcript`, { method: 'POST',
+    headers: { authorization: `Bearer ${session.token}`, origin: f.origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ agentId }) });
+  const response = await post();
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).messages.map((m) => [m.sender, m.recipient]),
+    [['lead', 'debater'], ['debater', 'lead'], ['lead', 'debater']]);
+  f.setTranscript([message(2, 'judge', 'lead', 'result', 'An unlisted party')]);
+  const refused = await post();
+  assert.equal(refused.status, 503);
+  assert.match((await refused.json()).error, /Transcript unavailable/);
 });
 test('authenticated stream tracks status changes and rejects cross-origin and unpaired access', async (t) => {
   const f = await fixture();

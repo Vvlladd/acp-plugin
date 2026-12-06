@@ -319,7 +319,7 @@ export function projectWorkflow(snapshot = {}, events = [], reported = new Map()
       status: typed(run.status),
       leadApproved,
       canAuthorizeLead: !hostDelivery && !['cancelled', 'integrated', 'completed', 'failed', 'externally_closed'].includes(run.status)
-        && run.execution?.mode !== 'audit'
+        && !['audit', 'debate'].includes(run.execution?.mode)
         && (!run.execution?.leadOwnerRunId || run.execution.leadOwnerRunId === id)
         && (run.execution?.terminalLeadRequested === true || agents.some((a) => a.role === 'lead')),
       details: [
