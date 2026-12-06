@@ -73,6 +73,21 @@ test('offers terminal plan authorization only for its own root', () => {
   assert.equal(result.find((r) => r.id === 'child').nodes.find((n) => n.kind === 'run').canAuthorizeLead, false);
 });
 
+test('a debate run shows its debater but never offers lead authorization', () => {
+  const runs = ['build', 'audit', 'debate'].map((mode) => ({ runId: mode, status: 'running', execution: {
+    mode, terminalLeadRequested: true,
+  } }));
+  const agents = runs.map(({ runId }) => ({ runId, agentId: `${runId}-agent`, role: runId === 'debate' ? 'debater' : 'lead' }));
+  const result = projectWorkflow({ runs, agents }).runs;
+  const offer = (id) => result.find((r) => r.id === id).nodes.find((n) => n.kind === 'run').canAuthorizeLead;
+  assert.equal(offer('build'), true);
+  assert.equal(offer('audit'), false);
+  assert.equal(offer('debate'), false);
+  const debater = result.find((r) => r.id === 'debate').nodes.find((n) => n.kind === 'agent');
+  assert.equal(debater.role, 'debater');
+  assert.equal(debater.agentId, 'debate-agent');
+});
+
 test('attributes recorded authority and preserves worker identity without streaming transcript text', () => {
   const runId = 'r', agentId = 'a';
   const result = projectWorkflow({

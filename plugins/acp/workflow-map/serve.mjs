@@ -24,6 +24,8 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const MAX_FRAME = 16 * 1024 * 1024;
 const MAX_BODY = 20000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Transcript parties the daemon may report. Any other value rejects the whole transcript.
+const TRANSCRIPT_PARTIES = ['lead', 'builder', 'verifier', 'reviewer', 'security', 'debater', 'workflow'];
 
 class Rpc {
   constructor(socket, onNotification, onClose) {
@@ -476,8 +478,7 @@ export async function createWorkflowServer({
           let last = input.afterSeq ?? -1;
           const messages = result.messages.map((m) => {
             if (!Number.isSafeInteger(m.seq) || m.seq <= last ||
-                !['lead', 'builder', 'verifier', 'reviewer', 'security', 'workflow'].includes(m.sender) ||
-                !['lead', 'builder', 'verifier', 'reviewer', 'security', 'workflow'].includes(m.recipient) ||
+                !TRANSCRIPT_PARTIES.includes(m.sender) || !TRANSCRIPT_PARTIES.includes(m.recipient) ||
                 typeof m.kind !== 'string' || !/^[\w.-]{1,100}$/.test(m.kind) ||
                 typeof m.text !== 'string' || m.text.length > 20000 || typeof m.truncated !== 'boolean' ||
                 !(m.attemptId === null || UUID.test(m.attemptId || ''))) throw new Error('invalid message');

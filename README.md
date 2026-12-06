@@ -87,6 +87,49 @@ If the lead retries after losing the reply, it gets the original commit back.
 
 Ordinary chats follow their existing project instructions. Status checks and follow-ups continue directly.
 
+## Debate another model
+
+Ask the other provider's model to argue a question with your conversation. In Claude Code, type
+**`/acp:debate <topic>`**. In Codex, invoke the **acp-debate** skill. By default Claude Code debates
+a Codex model and Codex debates a Claude model, picked from the connected catalog. Your
+conversation argues one side and a read-only debater argues the other until your conversation
+decides the debate has run its course. There is no round limit or debate budget unless you set
+one. The map shows the exchange. The host then
+reports both final positions word for word, what each side conceded, what is still disputed and
+the recorded spend. You decide; the host never declares itself the winner. A debate edits no
+files, changes no saved team and approves nothing. Read-only does not confine reads, so keep
+secrets out of the topic. [Debate skill](plugins/acp/skills/acp-debate/SKILL.md)
+
+**Runtime requirement:** debates need an ACP runtime newer than the pinned December 3 preview
+(`0.1.1-preview.20261203`), which does not include them. With that runtime the skill reports that
+debates are unavailable and stops. Once a repository's state directory holds a debate, an older
+daemon refuses to start on that history. See [compatibility](docs/COMPATIBILITY.md).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Host as Host conversation (Claude Code or Codex)
+    participant CLI as acp CLI
+    participant Core as Daemon core
+    participant Worker as Debater (other provider, read-only)
+    Host->>CLI: acp debate start debate.json
+    CLI->>Core: debate.start (topic, position, opponent, rounds, budget)
+    Core->>Core: Validate catalog, admission and budget, record run (mode debate)
+    Core->>Worker: Turn 1 with checked argv
+    Worker-->>Core: debate-turn JSON (schema-validated)
+    Host->>CLI: acp await agent
+    CLI-->>Host: Bounded head of the turn
+    loop Until the round limit, convergence or end
+        Host->>CLI: acp send agent rebuttal
+        CLI->>Core: send_message (round check, framed as argument data)
+        Core->>Worker: Resume the provider session
+        Worker-->>Core: Next debate-turn JSON
+        Host->>CLI: acp await agent
+    end
+    Host->>CLI: acp debate end run
+    CLI->>Core: debate.end, run Completed
+```
+
 ## Quick setup
 
 ```sh
@@ -233,7 +276,9 @@ acp-plugin/
 │   ├── .claude-plugin/plugin.json   # Claude metadata
 │   ├── .codex-plugin/plugin.json    # Codex compatibility metadata
 │   ├── skills/acp-control-plane/SKILL.md
+│   ├── skills/acp-debate/SKILL.md   # Short debate procedure for both hosts
 │   ├── commands/acp.md
+│   ├── commands/debate.md           # /acp:debate entry point
 │   ├── workflow-map/                # Viewer server and browser assets
 │   └── LICENSE                     # Retained when a host copies the plugin
 ├── docs/                            # Install, compatibility and release guidance

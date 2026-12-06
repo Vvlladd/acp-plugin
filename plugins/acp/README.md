@@ -3,6 +3,9 @@
 This MIT package teaches a local Claude Code or Codex host to operate a separately installed ACP
 daemon. Read [the shared skill](skills/acp-control-plane/SKILL.md) for the operating contract.
 The [Claude command](commands/acp.md) is a thin entry point to that same workflow.
+The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
+run a read-only debate with the other provider's model. Debates need a runtime newer
+than the pinned December 3 preview.
 
 The compiled daemon and matching analyzer are external dependencies, not included or licensed
 by this package. The original conversation stays the lead. Human approval is the default; a
