@@ -312,6 +312,11 @@ class Flow:
                 self.warnings.append("preflight covered the saved team only; the daemon checks "
                                      "the one-run %s at submission" % role)
             current = chosen
+            # Chosen for this run only, the builder can end up beside a reviewer from its own provider.
+            reviewer = (workers.get("reviewer") or {}).get("assignment") or {}
+            if role == "builder" and reviewer.get("provider") == provider:
+                self.warnings.append("the builder and the reviewer are both %s for this run, so the "
+                                     "review is not a second opinion from the other provider" % provider)
         self.check_preflight(report, base)
 
         command = ["--role=" + role, "--task-id=" + task_id]

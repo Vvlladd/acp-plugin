@@ -299,6 +299,16 @@ class FlowHelper(unittest.TestCase):
         self.assertNotIn("preflight covered the saved team only", " ".join(reply.get("warnings") or []))
         self.assertLess(self.keys().index("team preflight"), self.keys().index("delegate"))
 
+    def test_a_one_run_builder_from_the_reviewers_provider_is_delegated_with_a_warning(self):
+        self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
+        code, reply = self.delegate("--to", "other", "--model", "gpt-6.2-sol")  # The saved reviewer is Codex.
+        self.assertEqual((code, reply["status"]), (0, "delegated"))
+        self.assertEqual(reply["warnings"], ["the builder and the reviewer are both codex for this run, so the "
+                                             "review is not a second opinion from the other provider"])
+        code, reply = self.delegate("--model", "opus")  # Still Claude beside the Codex reviewer.
+        self.assertEqual((code, reply["status"]), (0, "delegated"))
+        self.assertNotIn("warnings", reply)
+
     def test_an_older_preflight_without_one_run_flags_falls_back_to_a_warning(self):
         self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
         refused = {"code": 2, "err": "error: unexpected argument '--provider' found\n"}
