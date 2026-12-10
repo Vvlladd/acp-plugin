@@ -3,6 +3,10 @@
 This MIT package teaches a local Claude Code or Codex host to operate a separately installed ACP
 daemon. Read [the shared skill](skills/acp-control-plane/SKILL.md) for the operating contract.
 The [Claude command](commands/acp.md) is a thin entry point to that same workflow.
+Its detail lives in topic files under `skills/acp-control-plane/references/`.
+The short [quick-flow skill](skills/acp-quick/SKILL.md) delegates one task, asks one question or
+reads a result through the [flow helper](scripts/acp_flow.py), and the
+[QRSPI skill](skills/acp-qrspi/SKILL.md) runs QRSPI phases with ACP workers.
 The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
 run a read-only debate with the other provider's model. The pinned 0.1.2 runtime includes debates.
 
@@ -19,10 +23,10 @@ to skip it. A new tab selects the run, and follow-ups reuse the map.
 Open the project in Claude Code and enter `/acp:acp map`, or ask Codex **“Use ACP to open
 the live workflow map for this repo.”** The host starts the bundled Node.js server and opens
 the page on this Mac. Choose **Explore example** for a preview or follow a real run once
-the repository daemon is connected. [Launch instructions](skills/acp-control-plane/SKILL.md#open-the-local-workflow-map)
+the repository daemon is connected. [Launch instructions](skills/acp-control-plane/references/workflow-map.md#open-the-local-workflow-map)
 
 The shared skill offers [QRSPI phase decisions](skills/acp-control-plane/SKILL.md#choose-a-workflow)
-and [one-run audit reviewers](skills/acp-control-plane/SKILL.md#audit-existing-work).
+and [one-run audit reviewers](skills/acp-control-plane/references/audits.md#audit-existing-work).
 Use a matching 0.1.2 CLI and daemon for the audit options.
 
 Distribution package version: **0.2.10**. Shared skill contract: **0.10.0**. They are independent

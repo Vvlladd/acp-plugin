@@ -14,7 +14,8 @@ task links containing repository paths. Use [SECURITY.md](SECURITY.md) for sensi
 
 Create a focused branch and keep each contribution reviewable. Edit the shared
 `plugins/acp/skills/acp-control-plane/SKILL.md` for behavior common to both hosts; keep the Claude
-command a small entry point. Explain documentation-only changes without claiming runtime tests.
+command a small entry point. Keep that file a short core and put reference detail in its
+`references/` folder. The flow helper may run only the commands the package check lists. Explain documentation-only changes without claiming runtime tests.
 Submit a focused pull request to [Vvlladd/acp-plugin](https://github.com/Vvlladd/acp-plugin/pulls).
 
 ## Preserve the operating contract

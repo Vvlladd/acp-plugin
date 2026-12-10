@@ -101,7 +101,22 @@ After a lost reply the host checks durable history before taking further action.
 Select the task card in the map to see batch results and reported image counts.
 The pinned 0.1.2 preview includes these audit options. Even an empty v2
 audit requires compatible history readers going forward. Check the
-[compatibility guide](docs/COMPATIBILITY.md) and [audit procedure](plugins/acp/skills/acp-control-plane/SKILL.md#audit-existing-work).
+[compatibility guide](docs/COMPATIBILITY.md) and [audit procedure](plugins/acp/skills/acp-control-plane/references/audits.md#audit-existing-work).
+
+## Delegate or ask in one step
+
+For one task, a one-shot second opinion or a result, the hosts use the short
+[acp-quick skill](plugins/acp/skills/acp-quick/SKILL.md) and the bundled
+[flow helper](plugins/acp/scripts/acp_flow.py). One helper call runs Doctor, managed startup,
+the session, team preflight and the submission, and prints one JSON reply with the next step.
+The helper never decides a gate, changes the saved team, merges or stops a daemon. Those stay
+your decisions. On the 0.1.2 runtime a builder from another provider needs a saved-team change,
+so the helper returns the exact team document for you to confirm instead of applying it.
+
+The [acp-qrspi skill](plugins/acp/skills/acp-qrspi/SKILL.md) runs a QRSPI feature with ACP
+workers. The lead keeps the question, research, design and plan phases, because ACP has no
+read-only analyst role. ACP workers implement the planned tasks. The helper converts a QRSPI
+`tasks.json` into an ACP plan file and never submits it.
 
 ## Debate another model
 
@@ -289,7 +304,10 @@ acp-plugin/
 │   ├── plugin.json                  # Portable identity
 │   ├── .claude-plugin/plugin.json   # Claude metadata
 │   ├── .codex-plugin/plugin.json    # Codex compatibility metadata
-│   ├── skills/acp-control-plane/SKILL.md
+│   ├── skills/acp-control-plane/    # Core skill, references/ by topic and audit helper
+│   ├── skills/acp-quick/SKILL.md    # Delegate, ask, result and finish in one step each
+│   ├── skills/acp-qrspi/SKILL.md    # QRSPI phases with ACP workers
+│   ├── scripts/acp_flow.py          # Flow helper behind both short skills
 │   ├── skills/acp-debate/SKILL.md   # Short debate procedure for both hosts
 │   ├── commands/acp.md
 │   ├── commands/debate.md           # /acp:debate entry point

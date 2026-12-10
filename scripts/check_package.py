@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate the host package and local viewer without network or provider calls."""
 
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -40,8 +41,61 @@ MANUAL_SCENARIOS = ("Actual native response", "Human selects *Deny*", "Unavoidab
                     "Duplicate")
 
 
+def shared_skill():
+    """The shared contract: the core skill followed by its topic references."""
+    folder = ROOT / "plugins/acp/skills/acp-control-plane"
+    references = sorted((folder / "references").glob("*.md"))
+    require(references, "Shared skill lost its reference files")
+    return "\n".join(path.read_text() for path in [folder / "SKILL.md"] + references)
+
+
+def anchors(path):
+    found = set()
+    for heading in re.findall(r"^#{1,6} +(.+?)\s*$", re.sub(r"```[\s\S]*?```", "", path.read_text()), re.M):
+        slug = re.sub(r"[^a-z0-9 _-]", "", heading.lower()).replace(" ", "-")
+        found.add(slug)
+    return found
+
+
+FLOW_SURFACE = {
+    ("doctor",), ("up",), ("status",), ("delegate",), ("await",),
+    ("delegate", "--help"), ("debate", "--help"),
+    ("session", "status"), ("session", "acquire"), ("session", "release"),
+    ("team", "get"), ("team", "roles"), ("team", "preflight"),
+    ("debate", "start"), ("debate", "end"),
+}
+
+
+def run_flow_helper_tests():
+    # The helper may compose only this reviewed surface: no gate decision, no team write,
+    # no plan or audit submission, no stop. Widening it means changing this list on purpose.
+    tree = ast.parse((ROOT / "plugins/acp/scripts/acp_flow.py").read_text())
+    surface = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+               and [getattr(t, "id", None) for t in node.targets] == ["ALLOWED"]]
+    require(surface == [FLOW_SURFACE], "Flow helper command surface changed")
+    for function in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+        names = {n.attr for n in ast.walk(function) if isinstance(n, ast.Attribute)}
+        calls = {n.value.id for n in ast.walk(function) if isinstance(n, ast.Attribute)
+                 and isinstance(n.value, ast.Name)}
+        require("binary" not in names or function.name in ("__init__", "acp"),
+                f"Flow helper reaches acp outside its checked entry point: {function.name}")
+        require("subprocess" not in calls or function.name == "run",
+                f"Flow helper gained another execution path: {function.name}")
+    for relative, limit in (("acp-quick", 120), ("acp-qrspi", 150)):
+        text = (ROOT / "plugins/acp/skills" / relative / "SKILL.md").read_text()
+        require(text.count("\n") <= limit, f"{relative} skill exceeds {limit} lines")
+        require(re.search(r'^name: %s$' % relative, text, re.M), f"{relative} skill name mismatch")
+    completed = subprocess.run([sys.executable, "-B", "tests/test_acp_flow.py"], cwd=ROOT,
+                               text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               timeout=300)
+    require(completed.returncode == 0, "Flow helper tests failed:\n" + completed.stdout)
+    match = re.search(r"Ran (\d+) tests?", completed.stdout)
+    require(match is not None and int(match.group(1)) > 0, "Missing flow helper tests")
+    return int(match.group(1))
+
+
 def check_confirmation_contract():
-    skill = (ROOT / "plugins/acp/skills/acp-control-plane/SKILL.md").read_text()
+    skill = shared_skill()
     flat = " ".join(skill.split())
     for phrase in ("## Human integration confirmation", "request_user_input", "AskUserQuestion",
                    "askUserQuestionTimeout", "autoResolutionMs", "put *Wait* first",
@@ -117,7 +171,7 @@ def run_native_contract_tests():
 
 
 def run_retention_contract_tests():
-    skill = (ROOT / "plugins/acp/skills/acp-control-plane/SKILL.md").read_text()
+    skill = shared_skill()
     flat = " ".join(skill.split())
     for phrase in ("## Retained worktree inventory and retirement", "retention.inventory",
                    "retention.retire", "one socket connection", "every bound field",
@@ -223,10 +277,19 @@ def main():
     require(license_text.startswith("MIT License\n"), "Missing root MIT notice")
     require((plugin / "LICENSE").read_text() == license_text, "Plugin lost the MIT notice")
     command = (plugin / "commands/acp.md").read_text()
-    require("Bash(acp gate approve" not in command.split("---", 2)[1],
-            "Agent approval must not enter the command allowlist")
+    for entry in sorted((plugin / "commands").glob("*.md")):
+        allowlist = entry.read_text().split("---", 2)[1]
+        for forbidden in ("Bash(acp gate approve", "Bash(acp gate:", "Bash(acp gate *",
+                          "Bash(acp team set", "Bash(acp team:", "Bash(acp:", "Bash(acp *"):
+            require(forbidden not in allowlist,
+                    f"{entry.name}: approval and team changes must not enter the allowlist")
 
-    skill = (plugin / "skills/acp-control-plane/SKILL.md").read_text()
+    core = (plugin / "skills/acp-control-plane/SKILL.md").read_text()
+    require(core.count("\n") <= 250, "Keep the core skill short; move detail to references/")
+    for heading in ("Choose a workflow", "Everyday flows", "Allowed and forbidden commands",
+                    "Rules that keep this safe", "Reference map"):
+        require(f"\n## {heading}\n" in core, f"Core skill lost its section: {heading}")
+    skill = shared_skill()
     require("Preview after delegation" in command, "Claude command must use the shared preview policy")
     require("--auto-open --run-id" in skill and "no preview" in skill,
             "Shared skill must document automatic launch and opt-out")
@@ -238,6 +301,7 @@ def main():
     audit_tests = check_audit_contract(skill)
     contract_tests = run_native_contract_tests()
     retention_tests = run_retention_contract_tests()
+    flow_tests = run_flow_helper_tests()
 
     runtime = read_json("docs/runtime-release.json")
     installer = (ROOT / "scripts/install-runtime.sh").read_text()
@@ -259,18 +323,23 @@ def main():
         for target in re.findall(r"\]\(([^)]+)\)", body):
             if target.startswith(("https://", "http://", "mailto:", "#")):
                 continue
-            target = unquote(target.split("#", 1)[0])
+            target, _, fragment = target.partition("#")
+            target = unquote(target)
             require(not Path(target).is_absolute(), f"Absolute local link in {name}: {target}")
             resolved = (path.parent / target).resolve()
             boundary = plugin if path.is_relative_to(plugin) else ROOT
             require(resolved.is_relative_to(boundary), f"Escaping link in {name}: {target}")
             require(resolved.exists(), f"Missing link in {name}: {target}")
+            if fragment and resolved.is_relative_to(plugin / "skills") and resolved.suffix == ".md":
+                require(fragment in anchors(resolved),
+                        f"Missing section in {name}: {target}#{fragment}")
             link_count += 1
     print(json.dumps({"ok": True, "files": len(actual), "localLinks": link_count,
                       "pluginVersion": portable["version"], "manualConfirmationScenariosListed": scenarios,
                       "nativeApprovalContractTests": contract_tests,
                       "auditRecoveryTests": audit_tests,
                       "retentionContractTests": retention_tests,
+                      "flowHelperTests": flow_tests,
                       "runtimeIncluded": False}, indent=2))
 
 

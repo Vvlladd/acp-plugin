@@ -28,7 +28,7 @@ Ordinary review, planning or coding requests are not debates.
 ## 2. Connect and choose
 
 1. Run `acp up --managed --repo <root>`. Acquire and retain this conversation's session exactly as
-   [Session lifetime and shutdown](../acp-control-plane/SKILL.md#session-lifetime-and-shutdown)
+   [Session lifetime and shutdown](../acp-control-plane/references/daemon-and-sessions.md#session-lifetime-and-shutdown)
    says. If startup fails, report it and stop.
 2. Read `acp team roles --repo <root>`. Opponent models come from its `providers` block. The
    debater is deliberately absent from its `roles` array.
@@ -65,7 +65,7 @@ Ordinary review, planning or coding requests are not debates.
    reports that the running daemon does not support debates, say the daemon needs an update after
    its current work finishes and stop. Never stop or restart a shared daemon to get debates.
 3. Open the live map with the returned `runId` as
-   [Preview after delegation](../acp-control-plane/SKILL.md#preview-after-delegation) says. The
+   [Preview after delegation](../acp-control-plane/references/workflow-map.md#preview-after-delegation) says. The
    viewer is `workflow-map/serve.mjs` under the plugin root: `$CLAUDE_PLUGIN_ROOT` in Claude Code,
    two directories above this skill's folder in Codex.
 
