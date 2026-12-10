@@ -302,7 +302,11 @@ class Flow:
                 raise Stop("needs_team", **dict(base, **self.team_proposal(
                     saved, report, role, current, chosen)))
             extra = ["--provider=" + provider, "--model=" + args.model]
-            if provider == (current or {}).get("provider") and role == "builder":
+            # A CLI that takes the one-run worker on `delegate` checks the same builder in preflight.
+            checked = self.preflight(one_run=extra) if role == "builder" else None
+            if checked is not None:
+                report = checked
+            elif provider == (current or {}).get("provider") and role == "builder":
                 report = self.preflight({"builderModel": args.model})
             else:
                 self.warnings.append("preflight covered the saved team only; the daemon checks "
@@ -357,8 +361,9 @@ class Flow:
         except ValueError:
             raise Stop("failed", step="team get", error="unexpected reply: " + tail(out, 200))
 
-    def preflight(self, request=None):
-        flags = ["--native"] if self.args.native else []
+    def preflight(self, request=None, one_run=()):
+        """Return the preflight report. With `one_run` flags, return None when the CLI refuses them."""
+        flags = (["--native"] if self.args.native else []) + list(one_run)
         scratch = None
         if request:
             handle, scratch = tempfile.mkstemp(prefix="acp-flow-preflight-", suffix=".json")
@@ -375,6 +380,8 @@ class Flow:
             report = json.loads(out)
         except ValueError:
             report = None
+        if not isinstance(report, dict) and one_run:
+            return None
         if not isinstance(report, dict):
             raise Stop("failed", step="team preflight", error=tail(err) or tail(out),
                        next="Name the component that lacks preflight (CLI or connected owner), "

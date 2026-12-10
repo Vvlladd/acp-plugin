@@ -29,7 +29,7 @@ The shared skill offers [QRSPI phase decisions](skills/acp-control-plane/SKILL.m
 and [one-run audit reviewers](skills/acp-control-plane/references/audits.md#audit-existing-work).
 Use a matching 0.1.2 CLI and daemon for the audit options.
 
-Distribution package version: **0.2.11**. Shared skill contract: **0.10.0**. They are independent
+Distribution package version: **0.2.12**. Shared skill contract: **0.10.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

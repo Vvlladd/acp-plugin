@@ -293,15 +293,37 @@ class FlowHelper(unittest.TestCase):
         self.assertIn("--model=gpt-6.2-sol", sent)
         self.assertEqual(reply["worker"], {"role": "builder", "provider": "codex",
                                            "model": "gpt-6.2-sol"})
-        self.assertIn("preflight covered the saved team only", reply["warnings"][0])
+        checked = self.calls("team preflight")[1]["argv"]
+        self.assertIn("--provider=codex", checked)
+        self.assertIn("--model=gpt-6.2-sol", checked)
+        self.assertNotIn("preflight covered the saved team only", " ".join(reply.get("warnings") or []))
         self.assertLess(self.keys().index("team preflight"), self.keys().index("delegate"))
+
+    def test_an_older_preflight_without_one_run_flags_falls_back_to_a_warning(self):
+        self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
+        refused = {"code": 2, "err": "error: unexpected argument '--provider' found\n"}
+        self.script["team preflight"] = [{"out": preflight()}, refused]
+        code, reply = self.delegate("--to", "other", "--model", "gpt-6.2-sol")
+        self.assertEqual((code, reply["status"]), (0, "delegated"))
+        self.assertIn("preflight covered the saved team only", reply["warnings"][0])
+        self.assertIn("--provider=codex", self.calls("delegate")[0]["argv"])
 
     def test_a_same_provider_model_change_is_preflighted_as_builder_model(self):
         self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
         code, reply = self.delegate("--model", "opus")
         self.assertEqual((code, reply["status"]), (0, "delegated"))
-        self.assertEqual(self.calls("team preflight")[1]["file"], {"builderModel": "opus"})
+        checked = self.calls("team preflight")[1]["argv"]
+        self.assertIn("--provider=claude", checked)
+        self.assertIn("--model=opus", checked)
         self.assertIn("--model=opus", self.calls("delegate")[0]["argv"])
+
+    def test_a_same_provider_model_change_uses_builder_model_on_an_older_preflight(self):
+        self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
+        refused = {"code": 2, "err": "error: unexpected argument '--provider' found\n"}
+        self.script["team preflight"] = [{"out": preflight()}, refused, {"out": preflight()}]
+        code, reply = self.delegate("--model", "opus")
+        self.assertEqual((code, reply["status"]), (0, "delegated"))
+        self.assertEqual(self.calls("team preflight")[2]["file"], {"builderModel": "opus"})
 
     def test_without_one_run_flags_the_team_change_is_proposed_and_never_applied(self):
         code, reply = self.delegate("--to", "codex", "--model", "gpt-6.2-sol")
