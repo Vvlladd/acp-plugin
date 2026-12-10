@@ -466,8 +466,13 @@ class Flow:
         return found
 
     def view(self, run_id, agent_id=None, envelope=None):
-        snapshot = self.acp_json(("status",), "--json", str(run_id))
-        runs = [r for r in snapshot.get("runs") or [] if norm(r.get("runId")) == norm(run_id)]
+        # A run just submitted can reach the history a moment after the delegate reply.
+        for pause in (0.5, 1, 2, 4, None):
+            snapshot = self.acp_json(("status",), "--json", str(run_id))
+            runs = [r for r in snapshot.get("runs") or [] if norm(r.get("runId")) == norm(run_id)]
+            if runs or pause is None:
+                break
+            time.sleep(pause * float(os.environ.get("ACP_FLOW_POLL_SEC", "2")) / 2)
         if not runs:
             raise Stop("failed", step="status", runId=run_id, error="no such run in this "
                        "repository's history", historyIncomplete=snapshot.get("historyIncomplete"))
