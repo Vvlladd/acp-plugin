@@ -45,6 +45,14 @@ claude plugin validate ./plugins/acp
 git diff --check
 ```
 
+After a change to a skill's description, its triggers or the `/acp` command, also run the
+[eval cases](plugins/acp/evals/README.md). They start Claude Code sessions on your own account
+and grant no shell, so they start no daemon and no worker.
+
+```sh
+claude plugin eval plugins/acp --runs 1 --ablation none --no-publish
+```
+
 The Python check verifies the explicit file inventory, package versions, catalog paths, license
 copies and local Markdown links. Adding a deliberate public file requires updating
 `package-inventory.json` and explaining why it belongs. The inventory is a review aid, not a

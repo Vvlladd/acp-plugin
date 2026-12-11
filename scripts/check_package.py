@@ -14,6 +14,8 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# `claude plugin eval` writes its reports here. Git ignores them.
+EVAL_RESULTS = ("plugins", "acp", "evals", "results")
 # These reviewed README assets are the only binary files in the source inventory.
 README_MEDIA = {
     "docs/media/workflow-builder-inspector.png": "74e67cb155a8fa1427c7db8403b4bdef43ee14ef173d3f17bd69d68cb4bef692",
@@ -212,7 +214,7 @@ def main():
     for path in ROOT.rglob("*"):
         relative = path.relative_to(ROOT)
         # Git metadata and local output never belong in the publication inventory.
-        if relative.parts[0] in {".git", "dist"}:
+        if relative.parts[0] in {".git", "dist"} or relative.parts[:4] == EVAL_RESULTS:
             continue
         require(not path.is_symlink(), f"Symlink not allowed: {relative}")
         if path.is_dir():
