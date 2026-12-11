@@ -114,7 +114,7 @@ FLOW result RUN_ID --repo ROOT --state HANDLE --wait 120
 5. `result` on the plan's run ID lists `items` with each item's run, status and branch, and
    every pending gate in `humanDecisions`. If `itemsLinked` is false, follow the plan paragraph
    of [The working sequence](../acp-control-plane/references/runs-and-plans.md#the-working-sequence)
-   and report the status as incomplete.
+   and report the status as incomplete. Run a reply's `hostCheckCommand` before asking the person.
 6. Write each task's review record and update `tasks.json` as items integrate.
 
 Every gate of a plan goes to the person. A lead grant for the plan's run exists only after

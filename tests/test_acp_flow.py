@@ -528,7 +528,7 @@ class FlowHelper(unittest.TestCase):
         self.assertNotIn("gate", [entry["argv"][0] for entry in self.calls()])
         self.assertNotIn("hostCheckCommand", reply)
 
-    def test_a_gate_on_an_xcode_project_names_the_factorys_host_check_first(self):
+    def test_a_gate_on_a_mobile_app_names_the_factorys_host_check_first(self):
         waiting = {"out": snapshot("awaiting_gate", [gate()], "idle", "succeeded",
                                    {"status": "succeeded", "summary": "Tests pass."})}
         bare = {"PATH": os.pathsep.join([str(self.scratch / "bin"), "/usr/bin", "/bin"])}
@@ -546,6 +546,14 @@ class FlowHelper(unittest.TestCase):
                          "/state/runs/r/gates/g.payload.json --out NEW_DIRECTORY" % self.repo)
         self.assertIn("run hostCheckCommand first", reply["next"])
         self.assertIn("never decides a gate", reply["next"])
+        # An app set up for the factory counts without an Xcode project, as an Android app is.
+        (self.repo / "ios" / "App.xcodeproj").rmdir()
+        (self.repo / ".mobile").mkdir()
+        (self.repo / ".mobile" / "android.json").write_text("{}")
+        self.script["status"] = [waiting]
+        code, reply = self.flow("result", RUN, env=bare)
+        self.assertIn(" --gate /state/runs/r/gates/g.payload.json ", reply["hostCheckCommand"])
+        self.assertIn("a simulator or an emulator", reply["next"])
         factory.unlink()
         self.script["status"] = [waiting]
         code, reply = self.flow("result", RUN, env=bare)

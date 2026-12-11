@@ -96,8 +96,8 @@ in the intended verification host. Include the relevant fields from this example
 Where the mobile factory is installed, `mobile-factory host-probe --repo <root>` writes this
 file from the app's configuration and runs the preflight. The helper's blocked reply names
 that command as `hostProbeCommand`. A worker's change is not committed on its branch while
-its run waits at the gate. For an Xcode project the helper's `needs_human` reply names
-`hostCheckCommand`, which copies the frozen change for a check on this Mac. Run it and the
+its run waits at the gate. For an iOS or Android app the helper's `needs_human` reply names
+`hostCheckCommand`, which copies the frozen change for a check on this host. Run it and the
 host check it prints before asking the person. It decides nothing.
 
 This checks workspace manifest presence, Xcode tool lookup, simulator listing and

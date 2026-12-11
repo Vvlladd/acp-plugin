@@ -138,8 +138,10 @@ def factory_probe(root):
     return "mobile-factory host-probe --repo " + shlex.quote(root)
 
 
-def xcode_project(root):
-    """Whether the repository holds an Xcode project or workspace at its top or one folder down."""
+def mobile_app(root):
+    """Whether the repository is set up for the mobile factory or holds an Xcode project near its top."""
+    if any(os.path.isfile(os.path.join(root, ".mobile", name)) for name in ("ios.json", "android.json")):
+        return True
     try:
         top = [name for name in os.listdir(root) if not name.startswith(".")]
     except OSError:
@@ -150,14 +152,14 @@ def xcode_project(root):
             names += os.listdir(os.path.join(root, folder))
         except OSError:
             pass
-    return any(name.endswith((".xcodeproj", ".xcworkspace")) for name in names)
+    return "Project.swift" in top or any(name.endswith((".xcodeproj", ".xcworkspace")) for name in names)
 
 
 def factory_gate_check(root, pending):
-    """The factory command that prepares a waiting change for a check on this Mac, for an Xcode project."""
+    """The factory command that prepares a waiting change for a check on this host, for a mobile app."""
     probe = factory_probe(root)
     paths = [g.get("payloadPath") for g in pending if g.get("kind") == "integrate" and g.get("payloadPath")]
-    if not probe or not paths or not xcode_project(root):
+    if not probe or not paths or not mobile_app(root):
         return None
     return "%s --gate %s --out NEW_DIRECTORY" % (probe, shlex.quote(str(paths[0])))
 
@@ -732,9 +734,9 @@ class Flow:
             host_check = factory_gate_check(self.root, pending)
             if host_check:
                 result["hostCheckCommand"] = host_check
-                result["next"] += (" This is an Xcode project and the worker cannot run Xcode: "
-                                   "run hostCheckCommand first, then the host check it prints, "
-                                   "and give the person that result.")
+                result["next"] += (" This is a mobile app and the worker cannot run a simulator "
+                                   "or an emulator: run hostCheckCommand first, then the host "
+                                   "check it prints, and give the person that result.")
         elif state == "blocked":
             result.update(status="blocked",
                           next="Report the recorded reason and let the person decide; escalate "
