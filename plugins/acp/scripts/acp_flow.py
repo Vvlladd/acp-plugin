@@ -36,6 +36,7 @@ ALLOWED = {
     ("debate", "start"), ("debate", "end"),
 }
 PROVIDERS = ("claude", "codex")
+PLUGIN_NAME = "acp"
 ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 MAX_PLAN_ITEMS = 20
 STATE_KIND = "acp-flow-session"
@@ -77,6 +78,56 @@ def run(argv, timeout=60):
     except OSError as error:
         return 127, "", str(error)
     return done.returncode, done.stdout, done.stderr
+
+
+def install_notes(home=None, here=None):
+    """Warnings about this plugin's own installation in Claude Code.
+
+    Reads Claude Code's list of installed plugins and one marketplace manifest.  Changes nothing,
+    and says nothing when either file is missing or unreadable."""
+    home = home or os.path.expanduser("~")
+    here = os.path.realpath(here or __file__)
+    plugins_dir = os.path.join(home, ".claude", "plugins")
+
+    def load(path):
+        try:
+            with open(path, encoding="utf-8") as source:
+                return json.load(source)
+        except (OSError, ValueError):
+            return None
+
+    registry = load(os.path.join(plugins_dir, "installed_plugins.json"))
+    plugins = registry.get("plugins") if isinstance(registry, dict) else None
+    rows = []
+    for key in sorted(plugins) if isinstance(plugins, dict) else ():
+        name, _, market = key.partition("@")
+        installs = plugins[key] if isinstance(plugins[key], list) else [plugins[key]]
+        for row in installs if name == PLUGIN_NAME else ():
+            if isinstance(row, dict):
+                rows.append((key, market, str(row.get("version") or "?"),
+                             str(row.get("installPath") or "")))
+    notes = []
+    if len(set(row[0] for row in rows)) > 1:
+        notes.append("two plugins named %s are installed in Claude Code: %s. A command or skill of "
+                     "the same name can come from either. Uninstall the one you do not use."
+                     % (PLUGIN_NAME, ", ".join("%s %s" % (row[0], row[2]) for row in rows)))
+
+    def order(version):
+        return tuple(int(part) for part in re.findall(r"\d+", version))
+
+    for key, market, version, path in rows:
+        if not path or not here.startswith(os.path.realpath(path) + os.sep):
+            continue
+        manifest = load(os.path.join(plugins_dir, "marketplaces", market, ".claude-plugin",
+                                     "marketplace.json"))
+        listed = manifest.get("plugins") if isinstance(manifest, dict) else None
+        for entry in listed if isinstance(listed, list) else ():
+            newer = str(entry.get("version") or "") if isinstance(entry, dict) else ""
+            if entry.get("name") == PLUGIN_NAME and order(newer) > order(version):
+                notes.append("this is plugin version %s and its marketplace lists %s. Update with "
+                             "`claude plugin update %s`, then restart Claude Code."
+                             % (version, newer, key))
+    return notes
 
 
 class Flow:
@@ -195,6 +246,7 @@ class Flow:
         for check in failed:
             # Team preflight decides whether a selected worker needs this provider.
             self.warnings.append("doctor: %(check)s %(detail)s" % check)
+        self.warnings.extend(install_notes())
 
     def attach(self):
         """Attach or start, then hold this conversation's own host-bound session."""

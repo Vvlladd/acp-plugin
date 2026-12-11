@@ -149,9 +149,12 @@ class FlowHelper(unittest.TestCase):
         self.state.parent.mkdir()
         temporary = self.scratch / "tmp"
         temporary.mkdir()
+        # A private home, so this host's own installed plugins never reach a reply.
+        self.home = self.scratch / "home"
+        self.home.mkdir()
         self.env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
                         FAKE_ACP_LOG=str(self.log), FAKE_ACP_SCRIPT=str(self.script_path),
-                        ACP_FLOW_POLL_SEC="0", TMPDIR=str(temporary))
+                        ACP_FLOW_POLL_SEC="0", TMPDIR=str(temporary), HOME=str(self.home))
         self.env.pop("CLAUDECODE", None)
         self.script = {
             "doctor": [{"out": DOCTOR_OK}],
@@ -283,6 +286,37 @@ class FlowHelper(unittest.TestCase):
         self.assertEqual((code, reply["status"], reply["step"]), (1, "failed", "doctor"))
         self.assertEqual(reply["checks"][0]["check"], "state dir")
         self.assertEqual(self.keys(), ["doctor"])
+
+    def test_a_second_plugin_of_the_same_name_or_a_stale_install_is_a_warning(self):
+        plugins = self.home / ".claude/plugins"
+        manifest = plugins / "marketplaces/acp-community/.claude-plugin/marketplace.json"
+        manifest.parent.mkdir(parents=True)
+        own = {"scope": "user", "installPath": str(HELPER.parents[1]), "version": "0.2.12"}
+
+        def installed(registry, listed="0.2.12"):
+            (plugins / "installed_plugins.json").write_text(
+                registry if isinstance(registry, str) else json.dumps({"version": 2, "plugins": registry}))
+            manifest.write_text(json.dumps({"name": "acp-community", "plugins": [
+                {"name": "other", "version": "9.0.0"}, {"name": "acp", "version": listed}]}))
+            code, reply = self.flow("connect")
+            self.assertEqual((code, reply["status"]), (0, "ready"))
+            self.log.unlink()
+            return reply.get("warnings")
+
+        # One current install, another plugin's entry and an unreadable registry say nothing.
+        self.assertIsNone(installed({"acp@acp-community": [own], "qrspi@elsewhere": [{"version": "1.0.0"}]}))
+        self.assertIsNone(installed("not json"))
+        self.assertIsNone(installed({"acp@acp-community": "0.2.12"}))
+        self.assertEqual(installed({"acp@acp": [{"version": "0.5.2", "installPath": "/elsewhere/acp/0.5.2"}],
+                                    "acp@acp-community": [own]}), [
+            "two plugins named acp are installed in Claude Code: acp@acp 0.5.2, acp@acp-community 0.2.12. "
+            "A command or skill of the same name can come from either. Uninstall the one you do not use."])
+        # Only the install this helper runs from is compared with its marketplace.
+        self.assertEqual(installed({"acp@acp-community": [own]}, listed="0.2.13"), [
+            "this is plugin version 0.2.12 and its marketplace lists 0.2.13. Update with "
+            "`claude plugin update acp@acp-community`, then restart Claude Code."])
+        self.assertIsNone(installed({"acp@acp-community": [dict(own, installPath="/elsewhere/acp")]}, listed="0.2.13"))
+        self.assertIsNone(installed({"acp@acp-community": [dict(own, version="0.2.13")]}, listed="0.2.9"))
 
     def test_one_run_flags_are_passed_when_the_cli_advertises_them(self):
         self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]

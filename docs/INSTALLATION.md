@@ -167,6 +167,12 @@ codex plugin add acp@acp-community
 If your marketplace points at a local clone, update that clone to the current public
 `main` before updating the plugin.
 
+In Claude Code the flow helper checks its own installation each time it runs the doctor step.
+It adds a warning to its reply when two installed plugins are named `acp`, and when the
+marketplace copy lists a newer version than the one running. It reads Claude Code's list of
+installed plugins and the marketplace manifest, and changes nothing. Codex installs are not
+checked this way.
+
 Finish active work and gates before switching runtime versions. Keep the previous version folder
 and history. Change PATH to the desired version and check `command -v acp`; a new plugin does not
 upgrade a running owner. Rollback must be verified for the exact version pair in a disposable repo.
