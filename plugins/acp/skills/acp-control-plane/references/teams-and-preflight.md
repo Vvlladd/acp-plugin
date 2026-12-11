@@ -93,6 +93,10 @@ in the intended verification host. Include the relevant fields from this example
 {"hostProbe":{"workspace":"/absolute/App.xcworkspace","xcode":true,"simulatorId":"<UDID>","packageCache":"/outside/checkout/cache","resultDirectory":"/outside/checkout/results"}}
 ```
 
+Where the mobile factory is installed, `mobile-factory host-probe --repo <root>` writes this
+file from the app's configuration and runs the preflight. The helper's blocked reply names
+that command as `hostProbeCommand`.
+
 This checks workspace manifest presence, Xcode tool lookup, simulator listing and
 existing writable directories outside the checkout. Resolve failed or unknown
 prerequisites before relying on that host. Verify actual build and test execution

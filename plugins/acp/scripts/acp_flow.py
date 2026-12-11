@@ -130,6 +130,14 @@ def default_model(args):
                      "catalog still lists it, and say so in `modelSource`." % args.provider)
 
 
+def factory_probe(root):
+    """The mobile factory command that arranges the host's native checks, where it is installed."""
+    local = os.path.join(os.path.expanduser("~"), ".local", "bin", "mobile-factory")
+    if not shutil.which("mobile-factory") and not os.path.isfile(local):
+        return None
+    return "mobile-factory host-probe --repo " + shlex.quote(root)
+
+
 def install_notes(home=None, here=None):
     """Warnings about this plugin's own installation in Claude Code.
 
@@ -515,10 +523,13 @@ class Flow:
                             "change: " + TEAMS_GUIDE, **base)
         if report.get("verificationRoute") == "hostVerification" and not self.args.native:
             needs = [c.get("capability") for c in report.get("nativeChecks") or []]
+            probe = factory_probe(self.root)
             raise Stop("blocked", step="team preflight", reason="host_verification_required",
-                       nativeChecks=needs,
+                       nativeChecks=needs, hostProbeCommand=probe,
                        next="Arrange the native checks on the host first as %s says, then "
-                            "repeat with --native." % TEAMS_GUIDE, **base)
+                            "repeat with --native.%s" % (TEAMS_GUIDE, " The mobile factory is "
+                            "installed: run hostProbeCommand to write the probe and read the "
+                            "verdict." if probe else ""), **base)
         if report.get("cliVersionMatchesOwner") is False:
             self.warnings.append("CLI %s differs from the connected owner %s; check the owner's "
                                  "capabilities" % (report.get("cliVersion"),

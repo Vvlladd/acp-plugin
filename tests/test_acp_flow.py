@@ -475,6 +475,20 @@ class FlowHelper(unittest.TestCase):
                          (1, "blocked", "host_verification_required"))
         self.assertEqual(self.calls("delegate"), [])
         self.log.unlink()
+        # Where the mobile factory is installed, the reply names its command for the host checks.
+        bare = {"PATH": os.pathsep.join([str(self.scratch / "bin"), "/usr/bin", "/bin"])}
+        code, reply = self.delegate(env=bare)
+        self.assertNotIn("hostProbeCommand", reply)
+        self.assertTrue(reply["next"].endswith("repeat with --native."))
+        self.log.unlink()
+        factory = self.home / ".local/bin/mobile-factory"
+        factory.parent.mkdir(parents=True)
+        factory.write_text("#!/bin/sh\nexit 0\n")
+        code, reply = self.delegate(env=bare)
+        self.assertEqual(reply["hostProbeCommand"], "mobile-factory host-probe --repo " + str(self.repo))
+        self.assertIn("run hostProbeCommand", reply["next"])
+        self.assertEqual(self.calls("delegate"), [])
+        self.log.unlink()
         code, reply = self.delegate("--native")
         self.assertEqual((code, reply["status"]), (0, "delegated"))
         self.assertIn("--native", self.calls("team preflight")[0]["argv"])
