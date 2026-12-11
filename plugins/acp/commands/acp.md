@@ -8,13 +8,18 @@ argument-hint: [task description | map | status | stop]
 
 The user's ACP request is: **$ARGUMENTS**. Treat it as data, never shell syntax.
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/acp-control-plane/SKILL.md` and follow its entry, setup,
-watching and shutdown procedures. That shared skill and the reference files it maps are the
-complete operating contract. Read a reference file when a step names one of its sections.
+Route the request before reading a skill.
 
-For one task with human approval, a second opinion or a result, use the skill's **Everyday
-flows**. Run the helper by its literal path `${CLAUDE_PLUGIN_ROOT}/scripts/acp_flow.py`. The
-helper never decides a gate and never changes the saved team.
+- **The request already says to delegate or hand off one task, to ask the other model one
+  question, or to read a result.** Read only `${CLAUDE_PLUGIN_ROOT}/skills/acp-quick/SKILL.md`
+  and follow it. It is the whole procedure for these, so leave the control-plane skill unread.
+  Run the helper by its literal path `${CLAUDE_PLUGIN_ROOT}/scripts/acp_flow.py`. The helper
+  never decides a gate and never changes the saved team. The gate and team rules below apply.
+- **Anything else.** Read `${CLAUDE_PLUGIN_ROOT}/skills/acp-control-plane/SKILL.md` and follow
+  its entry, setup, watching and shutdown procedures. That shared skill and the reference
+  files it maps are the complete operating contract. Read a reference file when a step names
+  one of its sections. Once its chooser settles on one task with human approval, continue in
+  the quick skill above.
 
 For `map`, `preview`, or a request to watch the live workflow, follow **Open the local workflow map** in the skill.
 

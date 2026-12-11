@@ -819,7 +819,25 @@ def qrspi_plan(args):
                             % (ident, len(after[ident])))
         items.append(item)
 
-    for ident in dict.fromkeys(args.human_after or []):
+    # A slice is one result the person can try. Its checkpoint follows its last task.
+    slices, slice_stops = {}, {}
+    if args.human_per_slice:
+        for ident in sequence:
+            label = by_id[ident].get("slice")
+            label = "" if label is None or isinstance(label, bool) else str(label).strip()
+            if not label:
+                raise plan_error("no_slice", "task %s has no `slice`; --human-per-slice needs "
+                                 "one on every selected task" % ident, tasks=[ident])
+            slices.setdefault(label, []).append(ident)
+        for label, members in slices.items():
+            first, last = sequence.index(members[0]), sequence.index(members[-1])
+            if last - first + 1 != len(members):
+                warnings.append("slice %s is interleaved with other slices; its checkpoint "
+                                "follows task %s" % (label, members[-1]))
+            if not (args.human_final and members[-1] == sequence[-1]):
+                slice_stops[members[-1]] = label
+    stops = (args.human_after or []) + sorted(slice_stops, key=sequence.index)
+    for ident in dict.fromkeys(stops):
         if ident not in sequence:
             raise plan_error("unknown_task", "--human-after %s is not in this plan" % ident)
         stop = "human-after-" + ident
@@ -828,9 +846,11 @@ def qrspi_plan(args):
         for item in items:
             if ident in item.get("after", []):
                 item["after"].append(stop)
-        items.append({"id": stop, "kind": "human", "after": [ident],
-                      "summary": "Human checkpoint after QRSPI task %s: %s"
-                                 % (ident, by_id[ident]["title"])})
+        summary = "Human checkpoint after QRSPI task %s: %s" % (ident, by_id[ident]["title"])
+        if ident in slice_stops:
+            summary = ("Human checkpoint: slice %s is integrated through task %s. Try its result "
+                       "before the next slice starts." % (slice_stops[ident], ident))
+        items.append({"id": stop, "kind": "human", "after": [ident], "summary": summary})
     if args.human_final:
         if "human-final" in by_id:
             raise plan_error("bad_id", "a task already uses the id human-final")
@@ -849,6 +869,10 @@ def qrspi_plan(args):
     result = {"status": "ok", "items": len(items), "order": sequence,
               "human": [item["id"] for item in items if item["kind"] == "human"],
               "skippedApproved": [i for i in order if i in done and (not only or i in only)]}
+    if slices:
+        result["slices"] = [{"slice": label, "tasks": members, "checkpoint":
+                             "human-after-" + members[-1] if members[-1] in slice_stops
+                             else "human-final"} for label, members in slices.items()]
     if warnings:
         result["warnings"] = warnings
     target = "<plan-file>"
@@ -969,6 +993,8 @@ def parser():
                       help="chain tasks so each starts from the previous integrated commit")
     plan.add_argument("--human-after", action="append", metavar="TASK_ID",
                       help="pause for the person after this task; repeatable")
+    plan.add_argument("--human-per-slice", action="store_true",
+                      help="pause for the person after the last task of each `slice`")
     plan.add_argument("--human-final", action="store_true",
                       help="pause for the person after the last tasks")
     plan.add_argument("--review", choices=("on", "off"))

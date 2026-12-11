@@ -84,39 +84,20 @@ Team selection, the grouped setup, modes and the version-3 team shape continue i
 ## Everyday flows
 
 Once the route is one ACP task with human integration confirmation, a second opinion or a
-result, use the bundled [flow helper](../../scripts/acp_flow.py) instead of typing the
-sequence by hand. One call runs Doctor, managed startup, this conversation's host-bound
-session, team preflight and the submission, then prints one compact JSON object. The short
-[acp-quick](../acp-quick/SKILL.md) skill is enough for these flows.
-
-`FLOW` is the absolute path of `scripts/acp_flow.py` under the plugin root:
-`$CLAUDE_PLUGIN_ROOT` in Claude Code, two directories above this skill's folder in Codex.
-Type the path itself, not a shell variable, so Claude Code can match it to the `/acp`
-allowlist. `HANDLE` is a file in this conversation's private scratch space, outside the
-repository. It stores only this conversation's session handle. Pass `--host codex` from Codex.
-
-```sh
-FLOW delegate --repo ROOT --state HANDLE --host claude --accept "<criterion>" "<task description>"
-FLOW result RUN_ID --repo ROOT --state HANDLE --wait 120
-FLOW ask --repo ROOT --state HANDLE --host claude --model MODEL "<question>"
-FLOW connect --repo ROOT --state HANDLE --host claude
-FLOW finish --repo ROOT --state HANDLE
-```
-
-| Reply `status` (exit code) | What the lead does |
-|---|---|
-| `delegated`, `done`, `answered`, `ready`, `released` (0) | Follow `next`. After `delegated`, start `viewer` once as [Preview after delegation](references/workflow-map.md#preview-after-delegation) says. |
-| `waiting` (2) | Run the `next` command again later and keep the person informed. |
-| `needs_human`, `needs_team`, `needs_model` (3) | Stop. Bring the named decision to the person and never answer it yourself. |
-| `failed`, `blocked` (1) | Report `step` and `error` verbatim and follow `next`. Never retry blind. |
+result, read the short [acp-quick](../acp-quick/SKILL.md) skill and follow it instead of
+typing the sequence by hand. It holds the setup, the commands and the reply table for the
+bundled [flow helper](../../scripts/acp_flow.py). One helper call runs Doctor, managed
+startup, this conversation's host-bound session, team preflight and the submission. It prints
+one compact JSON object whose `next` field names the following step.
 
 The helper never decides a gate, never runs `acp team set`, never merges and never stops a
 daemon. A pending gate arrives in `humanDecisions`: follow
 [Human integration confirmation](references/gates-and-lead-approval.md#human-integration-confirmation).
-`needs_team` carries the exact version-3 document and the command the person must confirm.
-`connect` runs every step before a submission and submits nothing. Use it, then the manual
-[working sequence](references/runs-and-plans.md#the-working-sequence), for what the helper
-leaves out: audits, plans, lead-approved runs, follow-up messages, cancellation and stop.
+
+For what the helper leaves out (audits, plans, lead-approved runs, follow-up messages,
+cancellation and stop), run `FLOW connect --repo ROOT --state HANDLE --host claude` with the
+quick skill's setup. It runs every step before a submission, submits nothing and replies
+`ready`. Then use the manual [working sequence](references/runs-and-plans.md#the-working-sequence).
 
 ## Allowed and forbidden commands
 

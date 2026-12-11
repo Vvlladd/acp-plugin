@@ -51,9 +51,9 @@ as described under **Session lifetime and shutdown**. Use the same repository ro
 `ACP_STATE_DIR` for the viewer. If startup fails, report the failure and let the map
 show its offline state. For an explicit **example** or **preview only**, launch only the viewer.
 
-The Node.js server and browser assets ship inside this installed plugin. In Claude Code
-use `$CLAUDE_PLUGIN_ROOT` for the plugin directory. In Codex, start from the directory containing this
-loaded skill file (`skills/acp-control-plane/`) and go up two directories to the plugin root. Run this command
+The Node.js server and browser assets ship inside this installed plugin. In either host,
+start from the directory containing the loaded skill file (`skills/acp-control-plane/`) and go
+up two directories to the plugin root. The shell has no `CLAUDE_PLUGIN_ROOT` variable. Run this command
 in a long-lived interactive terminal (PTY), substituting both absolute paths. Use
 the host’s normal permission flow for local server and browser access when required.
 

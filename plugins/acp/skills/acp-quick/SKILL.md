@@ -23,10 +23,10 @@ uses [acp-qrspi](../acp-qrspi/SKILL.md). Several debate rounds use [acp-debate](
 ## Set up once per conversation
 
 - `ROOT`: the output of `git rev-parse --show-toplevel`.
-- `FLOW`: the absolute path of the [flow helper](../../scripts/acp_flow.py),
-  `scripts/acp_flow.py` under the plugin root. That root is `$CLAUDE_PLUGIN_ROOT` in Claude
-  Code and two directories above this skill's folder in Codex. Type the path itself, not a
-  shell variable, so Claude Code can match it to the `/acp` allowlist.
+- `FLOW`: the absolute path of the [flow helper](../../scripts/acp_flow.py). It is
+  `scripts/acp_flow.py` under the plugin root, two directories above this skill's folder.
+  Claude Code shows it here as `${CLAUDE_PLUGIN_ROOT}/scripts/acp_flow.py`. Type the absolute
+  path: the shell has no such variable, and Claude Code matches the path to the `/acp` allowlist.
 - `HANDLE`: a file in this conversation's private scratch space, outside the repository. The
   helper keeps this conversation's session handle there. Reuse it for every call and never
   share it with another conversation.

@@ -115,8 +115,10 @@ so the helper returns the exact team document for you to confirm instead of appl
 
 The [acp-qrspi skill](plugins/acp/skills/acp-qrspi/SKILL.md) runs a QRSPI feature with ACP
 workers. The lead keeps the question, research, design and plan phases, because ACP has no
-read-only analyst role. ACP workers implement the planned tasks. The helper converts a QRSPI
-`tasks.json` into an ACP plan file and never submits it.
+read-only analyst role. Research answers questions that hide the feature request, the design
+is a short discussion with open questions, and the plan is cut into vertical slices. ACP
+workers implement the planned tasks. The helper converts a QRSPI `tasks.json` into an ACP plan
+file, can pause it for you after each slice, and never submits it.
 
 ## Debate another model
 

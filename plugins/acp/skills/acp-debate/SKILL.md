@@ -66,8 +66,8 @@ Ordinary review, planning or coding requests are not debates.
    its current work finishes and stop. Never stop or restart a shared daemon to get debates.
 3. Open the live map with the returned `runId` as
    [Preview after delegation](../acp-control-plane/references/workflow-map.md#preview-after-delegation) says. The
-   viewer is `workflow-map/serve.mjs` under the plugin root: `$CLAUDE_PLUGIN_ROOT` in Claude Code,
-   two directories above this skill's folder in Codex.
+   viewer is `workflow-map/serve.mjs` under the plugin root, two directories above this skill's
+   folder. Claude Code shows that root here as `${CLAUDE_PLUGIN_ROOT}`. Type the absolute path.
 
 ## 4. Rounds
 

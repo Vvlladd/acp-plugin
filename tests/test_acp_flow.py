@@ -681,6 +681,36 @@ class FlowHelper(unittest.TestCase):
         code, reply = self.flow("qrspi-plan", path, "--out", out)
         self.assertEqual((code, reply["code"]), (1, "unwritable"))
 
+    def test_qrspi_plan_pauses_after_each_slice(self):
+        login, profile = {"slice": "login"}, {"slice": "profile"}
+        path = self.tasks(t1=login, t2=login, t3=profile, t4=profile)
+        code, reply = self.flow("qrspi-plan", path, "--sequential", "--human-per-slice",
+                                "--human-final")
+        self.assertEqual((code, reply["human"]), (0, ["human-after-2", "human-final"]))
+        items = {item["id"]: item for item in reply["plan"]["items"]}
+        self.assertEqual(items["3"]["after"], ["2", "human-after-2"])
+        self.assertIn("slice login is integrated through task 2", items["human-after-2"]["summary"])
+        self.assertEqual(reply["slices"], [
+            {"slice": "login", "tasks": ["1", "2"], "checkpoint": "human-after-2"},
+            {"slice": "profile", "tasks": ["3", "4"], "checkpoint": "human-final"}])
+        self.assertNotIn("warnings", reply)
+        # Without a final stop the last slice gets its own, and an explicit stop is kept once.
+        code, reply = self.flow("qrspi-plan", path, "--sequential", "--human-per-slice",
+                                "--human-after", "2", "--human-after", "1")
+        self.assertEqual((code, reply["human"]),
+                         (0, ["human-after-2", "human-after-1", "human-after-4"]))
+        # Every selected task needs a slice, and a split slice is reported.
+        code, reply = self.flow("qrspi-plan", self.tasks(t1=login, t2=login, t4=profile),
+                                "--human-per-slice")
+        self.assertEqual((code, reply["code"], reply["tasks"]), (1, "no_slice", ["3"]))
+        code, reply = self.flow("qrspi-plan", self.tasks(t1=login, t2=profile, t3=login, t4=profile),
+                                "--sequential", "--human-per-slice", "--human-final")
+        self.assertEqual((code, reply["human"]), (0, ["human-after-3", "human-final"]))
+        self.assertIn("slice login is interleaved", reply["warnings"][0])
+        # Slices change nothing unless the flag asks for their stops.
+        code, reply = self.flow("qrspi-plan", path, "--sequential", "--human-final")
+        self.assertEqual((code, reply["human"], "slices" in reply), (0, ["human-final"], False))
+
     def test_qrspi_plan_rejects_cycles_and_unknown_dependencies(self):
         code, reply = self.flow("qrspi-plan", self.tasks(t1={"depends_on": [4]}))
         self.assertEqual((code, reply["code"]), (1, "cycle"))
