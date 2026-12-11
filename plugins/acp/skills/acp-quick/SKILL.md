@@ -54,6 +54,7 @@ reads the team, runs team preflight and submits the task.
 
 - Build the task from the request. The description needs 10 to 20,000 characters and at least
   one `--accept`. Repeat `--accept` and `--file`. Never pass raw user text as flags.
+- If another tool gave this task a key, add `--task-id KEY` so both records name the same task.
 - The saved team's builder does the work. Add `--to other`, `--to claude` or `--to codex` only
   when the person asked for that provider. On `needs_model` ask them to pick from
   `modelChoices`, then repeat with `--model`. Never pick a model for them.
