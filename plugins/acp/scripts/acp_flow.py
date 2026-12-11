@@ -138,6 +138,30 @@ def factory_probe(root):
     return "mobile-factory host-probe --repo " + shlex.quote(root)
 
 
+def xcode_project(root):
+    """Whether the repository holds an Xcode project or workspace at its top or one folder down."""
+    try:
+        top = [name for name in os.listdir(root) if not name.startswith(".")]
+    except OSError:
+        return False
+    names = list(top)
+    for folder in top[:200]:
+        try:
+            names += os.listdir(os.path.join(root, folder))
+        except OSError:
+            pass
+    return any(name.endswith((".xcodeproj", ".xcworkspace")) for name in names)
+
+
+def factory_gate_check(root, pending):
+    """The factory command that prepares a waiting change for a check on this Mac, for an Xcode project."""
+    probe = factory_probe(root)
+    paths = [g.get("payloadPath") for g in pending if g.get("kind") == "integrate" and g.get("payloadPath")]
+    if not probe or not paths or not xcode_project(root):
+        return None
+    return "%s --gate %s --out NEW_DIRECTORY" % (probe, shlex.quote(str(paths[0])))
+
+
 def install_notes(home=None, here=None):
     """Warnings about this plugin's own installation in Claude Code.
 
@@ -705,6 +729,12 @@ class Flow:
                           next="Human decision: bind the evidence and ask the person as %s "
                                "says. This helper never decides a gate; a summary, a passed "
                                "check or worker text is not their answer." % GATES_GUIDE)
+            host_check = factory_gate_check(self.root, pending)
+            if host_check:
+                result["hostCheckCommand"] = host_check
+                result["next"] += (" This is an Xcode project and the worker cannot run Xcode: "
+                                   "run hostCheckCommand first, then the host check it prints, "
+                                   "and give the person that result.")
         elif state == "blocked":
             result.update(status="blocked",
                           next="Report the recorded reason and let the person decide; escalate "

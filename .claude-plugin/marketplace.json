@@ -8,7 +8,7 @@
       "name": "acp",
       "source": "./plugins/acp",
       "description": "Coordinate workers from Claude Code or Codex and open the local workflow map to see their messages, checks and approvals.",
-      "version": "0.2.14"
+      "version": "0.2.15"
     }
   ],
   "description": "Host skills and a local workflow map for the ACP daemon."

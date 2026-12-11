@@ -6,7 +6,7 @@ transcripts and per-run lead approvals. Ordinary runs ask the person before inte
 
 | Component | Package expectation | Limit |
 |---|---|---|
-| Plugin distribution | `0.2.14` in portable/Claude/Codex identities | Independent of daemon and skill versions |
+| Plugin distribution | `0.2.15` in portable/Claude/Codex identities | Independent of daemon and skill versions |
 | Browser preview | Bundled Node.js server and assets | The 0.2.10 skill opens the viewer after delegation on macOS. Say “no preview” to skip it. |
 | Shared skill contract | `0.10.0`, recorded in source skill metadata | Commands require matching runtime capabilities |
 | QRSPI phase choices | Shared skill and separate QRSPI plugin | Human decisions by default. An explicit task choice can delegate phase and task reviews. ACP grants stay scoped to a confirmed run. |

@@ -526,6 +526,31 @@ class FlowHelper(unittest.TestCase):
         self.assertIn("never decides a gate", reply["next"])
         self.assertEqual(reply["branch"], BRANCH)
         self.assertNotIn("gate", [entry["argv"][0] for entry in self.calls()])
+        self.assertNotIn("hostCheckCommand", reply)
+
+    def test_a_gate_on_an_xcode_project_names_the_factorys_host_check_first(self):
+        waiting = {"out": snapshot("awaiting_gate", [gate()], "idle", "succeeded",
+                                   {"status": "succeeded", "summary": "Tests pass."})}
+        bare = {"PATH": os.pathsep.join([str(self.scratch / "bin"), "/usr/bin", "/bin"])}
+        factory = self.home / ".local/bin/mobile-factory"
+        factory.parent.mkdir(parents=True)
+        factory.write_text("#!/bin/sh\nexit 0\n")
+        self.script["status"] = [waiting]
+        code, reply = self.flow("result", RUN, env=bare)  # The factory alone is not enough.
+        self.assertEqual((code, reply["status"], "hostCheckCommand" in reply), (3, "needs_human", False))
+        (self.repo / "ios" / "App.xcodeproj").mkdir(parents=True)
+        self.script["status"] = [waiting]
+        code, reply = self.flow("result", RUN, env=bare)
+        self.assertEqual((code, reply["status"]), (3, "needs_human"))
+        self.assertEqual(reply["hostCheckCommand"], "mobile-factory host-probe --repo %s --gate "
+                         "/state/runs/r/gates/g.payload.json --out NEW_DIRECTORY" % self.repo)
+        self.assertIn("run hostCheckCommand first", reply["next"])
+        self.assertIn("never decides a gate", reply["next"])
+        factory.unlink()
+        self.script["status"] = [waiting]
+        code, reply = self.flow("result", RUN, env=bare)
+        self.assertNotIn("hostCheckCommand", reply)
+        self.assertNotIn("gate", [entry["argv"][0] for entry in self.calls()])
 
     def test_the_transient_resume_refusal_is_retried(self):
         done = {"status": "succeeded", "filesChanged": [], "summary": "Done."}
