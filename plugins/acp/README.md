@@ -7,6 +7,8 @@ Its detail lives in topic files under `skills/acp-control-plane/references/`.
 The short [quick-flow skill](skills/acp-quick/SKILL.md) delegates one task, asks one question or
 reads a result through the [flow helper](scripts/acp_flow.py), and the
 [QRSPI skill](skills/acp-qrspi/SKILL.md) runs QRSPI phases with ACP workers.
+In Claude Code, [`/acp:ask`](commands/ask.md) and [`/acp:delegate`](commands/delegate.md) open the quick-flow
+skill directly for one question or one task. They pre-approve no shell command.
 The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
 run a read-only debate with the other provider's model. The pinned 0.1.2 runtime includes debates.
 
@@ -29,7 +31,7 @@ The shared skill offers [QRSPI phase decisions](skills/acp-control-plane/SKILL.m
 and [one-run audit reviewers](skills/acp-control-plane/references/audits.md#audit-existing-work).
 Use a matching 0.1.2 CLI and daemon for the audit options.
 
-Distribution package version: **0.2.12**. Shared skill contract: **0.10.0**. They are independent
+Distribution package version: **0.2.13**. Shared skill contract: **0.10.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

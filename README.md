@@ -64,6 +64,10 @@ repository. [Update an existing plugin](docs/INSTALLATION.md#update-rollback-and
 In a local chat, invoke **acp-control-plane** in Codex or type `/acp:acp` in Claude Code.
 Name your workflow to skip the picker. The skill asks only for choices you left open.
 
+For the two most common requests Claude Code has a one-line entry each: **`/acp:ask <question>`** asks the other
+provider's model once, read-only, and **`/acp:delegate <task>`** hands it one task and returns a branch to review.
+In Codex, say “ask Claude through ACP” or “delegate this to Claude through ACP”.
+
 | Choose | Who does the work and who decides |
 |---|---|
 | Direct coding | Your current chat implements the task with its native tools. |
@@ -313,6 +317,8 @@ acp-plugin/
 │   ├── skills/acp-debate/SKILL.md   # Short debate procedure for both hosts
 │   ├── commands/acp.md
 │   ├── commands/debate.md           # /acp:debate entry point
+│   ├── commands/ask.md              # /acp:ask: one question to the other model
+│   ├── commands/delegate.md         # /acp:delegate: one task to the other model
 │   ├── workflow-map/                # Viewer server and browser assets
 │   └── LICENSE                     # Retained when a host copies the plugin
 ├── docs/                            # Install, compatibility and release guidance
