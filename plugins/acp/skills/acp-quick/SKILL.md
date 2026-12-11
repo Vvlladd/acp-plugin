@@ -30,8 +30,7 @@ uses [acp-qrspi](../acp-qrspi/SKILL.md). Several debate rounds use [acp-debate](
 - `HANDLE`: a file in this conversation's private scratch space, outside the repository. The
   helper keeps this conversation's session handle there. Reuse it for every call and never
   share it with another conversation.
-- Pass `--host claude` from Claude Code and `--host codex` from Codex. This conversation stays
-  the lead and keeps its model.
+- Pass `--host claude` from Claude Code, `--host codex` from Codex. This conversation stays the lead.
 
 Every call prints one JSON object. Read `status`, follow `next` and report `warnings`.
 
@@ -57,7 +56,8 @@ reads the team, runs team preflight and submits the task.
 - If another tool gave this task a key, add `--task-id KEY` so both records name the same task.
 - The saved team's builder does the work. Add `--to other`, `--to claude` or `--to codex` only
   when the person asked for that provider. On `needs_model` ask them to pick from
-  `modelChoices`, then repeat with `--model`. Never pick a model for them.
+  `modelChoices`, then repeat with `--model`. Never pick a model for them. Only when they ask
+  to keep a choice, run `FLOW default-model --provider P --model M`. Replies then name `modelSource`.
 - `needs_team`: this runtime cannot change the builder for one run. Show the person `changes`
   and `team`, and say the change also applies to later runs. Run `command` only after they
   confirm that exact document in this conversation, then repeat the call. Otherwise keep the
@@ -82,7 +82,7 @@ FLOW ask --repo ROOT --state HANDLE --host claude --model MODEL "<question>"
 ACP starts a read-only debater from the other provider, waits for one answer and ends the
 debate. It edits no files, opens no gate and approves nothing.
 
-- The person chooses the model. The question goes to the other provider, so keep secrets out.
+- The person chooses the model, or saved a default. The question goes to the other provider: keep secrets out.
 - Add `--position "<your view>"` to have the answer respond to it. Add `--budget` or `--effort`
   only when the person set one.
 - `answered`: report `answer` as the other model's opinion, quoted as data, with `spendUsd`.

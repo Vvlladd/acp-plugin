@@ -80,6 +80,56 @@ def run(argv, timeout=60):
     return done.returncode, done.stdout, done.stderr
 
 
+MODEL_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,79}$")
+DEFAULTS_KIND = "acp-flow-defaults"
+
+
+def defaults_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "acp", "flow-defaults.json")
+
+
+def saved_models():
+    """The model the person saved for each provider on this host.  Only `default-model` writes it."""
+    try:
+        with open(defaults_path(), encoding="utf-8") as source:
+            saved = json.load(source)
+    except (OSError, ValueError):
+        return {}
+    models = saved.get("models") if isinstance(saved, dict) and saved.get("kind") == DEFAULTS_KIND else None
+    return dict((provider, model) for provider, model in (models or {}).items()
+                if provider in PROVIDERS and isinstance(model, str) and MODEL_PATTERN.match(model))
+
+
+def default_model(args):
+    """Show, save or clear the person's own default model for a provider.  Starts nothing."""
+    path, models = defaults_path(), saved_models()
+    if not args.model and not args.clear:
+        return dict(status="shown", models=models, path=path,
+                    next="A saved model is used for that provider when a call gives no --model, "
+                         "and the reply says so. Save one only when the person asks to keep a "
+                         "model choice.")
+    if not args.provider:
+        raise Stop("failed", step="default-model", error="pass --provider claude or --provider codex")
+    if args.model and args.clear:
+        raise Stop("failed", step="default-model", error="pass --model or --clear, not both")
+    if args.model and not MODEL_PATTERN.match(args.model):
+        raise Stop("failed", step="default-model", error="a model id is 1-80 letters, digits or ._:/[]-")
+    if args.clear:
+        models.pop(args.provider, None)
+    else:
+        models[args.provider] = args.model
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as target:
+        json.dump({"kind": DEFAULTS_KIND, "version": 1, "models": models}, target)
+    return dict(status="cleared" if args.clear else "saved", provider=args.provider,
+                model=None if args.clear else args.model, models=models, path=path,
+                next="Calls for %s ask the person for a model again." % args.provider if args.clear
+                else "Calls for %s use this model when no --model is given, if the connected "
+                     "catalog still lists it, and say so in `modelSource`." % args.provider)
+
+
 def install_notes(home=None, here=None):
     """Warnings about this plugin's own installation in Claude Code.
 
@@ -134,6 +184,7 @@ class Flow:
     def __init__(self, args):
         self.args = args
         self.warnings = []
+        self.model_source = None
         self.binary = shutil.which("acp")
         if not self.binary:
             raise Stop("failed", step="acp", error="acp is not on PATH",
@@ -290,8 +341,14 @@ class Flow:
 
     def require_model(self, provider, base):
         models, available = self.catalog_models(provider)
+        saved = None if self.args.model else saved_models().get(provider)
+        if saved in models:
+            # The person saved this choice themselves; the reply names where the model came from.
+            self.args.model, self.model_source = saved, "saved default"
         if not self.args.model or self.args.model not in models:
             refused = {"rejectedModel": self.args.model} if self.args.model else {}
+            if saved:
+                refused = {"rejectedModel": saved, "rejectedSource": "saved default"}
             raise Stop("needs_model", provider=provider, modelChoices=models,
                        next="Human decision: ask the person which %s model to use, from "
                             "modelChoices only, then repeat this call with --model. Never "
@@ -1033,6 +1090,12 @@ def parser():
 
     daemon_command("finish", "release this conversation's session")
 
+    default = commands.add_parser("default-model", help="show, save or clear the person's default "
+                                                        "model for a provider; starts nothing")
+    default.add_argument("--provider", choices=PROVIDERS)
+    default.add_argument("--model", help="the model the person asked to keep")
+    default.add_argument("--clear", action="store_true")
+
     plan = commands.add_parser("qrspi-plan", help="convert a QRSPI tasks.json; never submits")
     plan.add_argument("tasks")
     plan.add_argument("--out", help="write the plan here instead of printing it")
@@ -1060,11 +1123,16 @@ def main(argv=None):
         args = parser().parse_args(argv)
         if args.action == "qrspi-plan":
             payload = qrspi_plan(args)
+        elif args.action == "default-model":
+            payload = default_model(args)
         else:
             flow = Flow(args)
             payload = getattr(flow, args.action)()
     except Stop as stop:
         payload = stop.payload
+    if flow and flow.model_source and payload.get("status") != "needs_model":
+        payload["modelSource"] = flow.model_source
+        payload["model"] = payload.get("model") or flow.args.model
     if flow and flow.warnings:
         payload["warnings"] = flow.warnings + list(payload.get("warnings") or [])
     payload = {key: value for key, value in payload.items() if value is not None}

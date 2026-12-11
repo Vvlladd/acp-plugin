@@ -156,6 +156,7 @@ class FlowHelper(unittest.TestCase):
                         FAKE_ACP_LOG=str(self.log), FAKE_ACP_SCRIPT=str(self.script_path),
                         ACP_FLOW_POLL_SEC="0", TMPDIR=str(temporary), HOME=str(self.home))
         self.env.pop("CLAUDECODE", None)
+        self.env.pop("XDG_CONFIG_HOME", None)
         self.script = {
             "doctor": [{"out": DOCTOR_OK}],
             "up": [{"out": "already running (pid 4242)\n"}],
@@ -178,7 +179,7 @@ class FlowHelper(unittest.TestCase):
     def flow(self, *words, **options):
         self.script_path.write_text(json.dumps(self.script))
         command = [sys.executable, "-B", str(HELPER)] + [str(word) for word in words]
-        if words[0] != "qrspi-plan":
+        if words[0] not in ("qrspi-plan", "default-model"):
             command += ["--repo", str(self.repo)]
             if options.get("state", True):
                 command += ["--state", str(self.state)]
@@ -407,6 +408,53 @@ class FlowHelper(unittest.TestCase):
         self.assertEqual((code, reply["status"], reply["rejectedModel"]),
                          (3, "needs_model", "made-up"))
         self.assertEqual(self.calls("delegate"), [])
+
+    def test_a_model_the_person_saved_is_used_and_named_and_only_default_model_writes_it(self):
+        saved = self.home / ".config/acp/flow-defaults.json"
+        code, reply = self.flow("default-model")
+        self.assertEqual((code, reply["status"], reply["models"], saved.exists()), (0, "shown", {}, False))
+        for words, error in ((["--model", "gpt-6.2-sol"], "pass --provider"),
+                             (["--provider", "codex", "--model", "gpt-6.2-sol", "--clear"], "not both"),
+                             (["--provider", "codex", "--model", "two words"], "a model id is")):
+            code, reply = self.flow("default-model", *words)
+            self.assertEqual((code, reply["status"]), (1, "failed"))
+            self.assertIn(error, reply["error"])
+        self.assertFalse(saved.exists())
+        self.assertFalse(self.log.exists())  # Saving or showing a default never reaches the control plane.
+
+        code, reply = self.flow("default-model", "--provider", "codex", "--model", "gpt-6.2-sol")
+        self.assertEqual((code, reply["status"], reply["models"]), (0, "saved", {"codex": "gpt-6.2-sol"}))
+        self.assertEqual(stat.S_IMODE(saved.stat().st_mode), 0o600)
+        self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
+        code, reply = self.delegate("--to", "codex")
+        self.assertEqual((code, reply["status"], reply["modelSource"], reply["model"]),
+                         (0, "delegated", "saved default", "gpt-6.2-sol"))
+        self.assertIn("--model=gpt-6.2-sol", self.calls("delegate")[0]["argv"])
+        self.log.unlink()
+        # A model named on the call wins, and then nothing claims to be the saved default.
+        code, reply = self.delegate("--to", "codex", "--model", "gpt-6-astra")
+        self.assertEqual((reply["status"], "modelSource" in reply), ("delegated", False))
+        self.assertIn("--model=gpt-6-astra", self.calls("delegate")[0]["argv"])
+        self.log.unlink()
+        code, reply = self.ask()
+        self.assertEqual(reply.get("modelSource"), "saved default")
+        self.assertIn("debate start", self.keys())
+        self.log.unlink()
+
+        # A saved model the catalog no longer lists goes back to the person, and a damaged file is ignored.
+        self.flow("default-model", "--provider", "codex", "--model", "retired-model")
+        code, reply = self.delegate("--to", "codex")
+        self.assertEqual((code, reply["status"], reply["rejectedModel"], reply["rejectedSource"]),
+                         (3, "needs_model", "retired-model", "saved default"))
+        self.assertEqual(self.calls("delegate"), [])
+        self.log.unlink()
+        saved.write_text('{"kind": "something else", "models": {"codex": "gpt-6.2-sol"}}')
+        code, reply = self.delegate("--to", "codex")
+        self.assertEqual((reply["status"], "rejectedModel" in reply), ("needs_model", False))
+        self.log.unlink()
+        self.flow("default-model", "--provider", "claude", "--model", "opus")
+        code, reply = self.flow("default-model", "--provider", "claude", "--clear")
+        self.assertEqual((reply["status"], reply["models"]), ("cleared", {}))
 
     def test_a_blocked_preflight_stops_before_submission(self):
         blocked = preflight(blocked=True, workers=[

@@ -9,6 +9,9 @@ reads a result through the [flow helper](scripts/acp_flow.py), and the
 [QRSPI skill](skills/acp-qrspi/SKILL.md) runs QRSPI phases with ACP workers.
 In Claude Code, [`/acp:ask`](commands/ask.md) and [`/acp:delegate`](commands/delegate.md) open the quick-flow
 skill directly for one question or one task. They pre-approve no shell command.
+The helper's `default-model` command saves the model a person asked to keep for a provider, in
+`~/.config/acp/flow-defaults.json`. A later call without `--model` uses it when the connected
+catalog still lists it, and the reply names `modelSource`. Nothing else writes that file.
 The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
 run a read-only debate with the other provider's model. The pinned 0.1.2 runtime includes debates.
 
