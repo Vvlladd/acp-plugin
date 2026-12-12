@@ -615,12 +615,12 @@ class Flow:
         self.local_first["chosen"] = True
         current = {"provider": "local", "model": policy["model"]}
         result = self.send(task_id, base, current, extra)
-        # A decline or a busy GPU ends the attempt within the launcher's two 60-second checks.
-        admission = int(os.environ.get("ACP_FLOW_LOCAL_ADMISSION_SEC", "150"))
-        result.update(self.watch(result["runId"], max(args.wait, admission)))
+        result.update(self.local_admission(result["runId"], result["agentId"]))
         code = self.local_decline(result)
         if not code:
-            if result.get("status") == "waiting" and not args.wait:
+            if args.wait and result.get("status") == "waiting":
+                result.update(self.watch(result["runId"], args.wait))
+            elif result.get("status") == "waiting":
                 result["status"] = "delegated"
             return result
         declined = {"runId": result["runId"], "code": code,
@@ -639,6 +639,30 @@ class Flow:
         args.to, args.model = fallback["provider"], fallback["model"]
         self.model_source = "local-first fallback"
         return self.submit(task_id, base, saved, report)
+
+    def local_admission(self, run_id, agent_id):
+        """Wait briefly on the local builder alone, so a fast decline can fall back in this call.
+
+        A decline or a busy GPU usually ends the attempt within seconds. The wait stays well
+        under a host's shell timeout; a later decline is reported by `result`.
+        """
+        seconds = int(os.environ.get("ACP_FLOW_LOCAL_ADMISSION_SEC", "45"))
+        pause = float(os.environ.get("ACP_FLOW_POLL_SEC", "2"))
+        deadline = time.monotonic() + seconds
+        while True:
+            left = int(deadline - time.monotonic())
+            if left < 1:
+                break
+            code, _, err = self.acp(("await",), "--timeout-sec=%d" % left, agent_id,
+                                    timeout=left + 30)
+            if code != 0 and "resume_target_missing" in err:
+                # Transient while the daemon prepares the worktree and records the attempt.
+                time.sleep(min(pause, left))
+                continue
+            break
+        result = self.view(run_id)
+        result.pop("_running")
+        return result
 
     def skip_local(self, reason):
         self.local_first["skipped"] = reason

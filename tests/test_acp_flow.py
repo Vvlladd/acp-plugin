@@ -540,6 +540,33 @@ class FlowHelper(unittest.TestCase):
                                                "fallback": None, "chosen": True})
         self.assertEqual(self.local_calls(), [["status"]])
 
+    def test_a_working_local_builder_is_awaited_briefly_and_the_call_returns(self):
+        self.local_first()
+        running = self.local_run("running")
+        running["agents"][0]["status"] = "running"
+        running["attempts"][0].update(status="running", error=None)
+        self.script["status"] = [{"out": running}]
+        code, reply = self.delegate()
+        self.assertEqual((code, reply["status"]), (0, "delegated"), reply)
+        self.assertIn("result " + LOCAL_RUN, reply["next"])
+        waits = self.calls("await")
+        self.assertEqual(len(waits), 1)
+        self.assertEqual(waits[0]["argv"][-1], AGENT)
+        seconds = int([w for w in waits[0]["argv"] if w.startswith("--timeout-sec=")][0].split("=")[1])
+        self.assertTrue(0 < seconds <= 45, seconds)
+
+    def test_an_acp_without_a_local_builder_uses_the_normal_builder(self):
+        self.local_first()
+        self.script["team preflight"] = [
+            {"out": preflight()},
+            {"code": 2, "out": "", "err": "error: invalid value 'local' for '--provider <PROVIDER>'\n"}]
+        code, reply = self.delegate()
+        self.assertEqual((code, reply["status"]), (0, "delegated"), reply)
+        self.assertEqual(reply["localFirst"]["skipped"], "this acp has no local builder")
+        self.assertEqual(len(self.calls("delegate")), 1)
+        self.assertNotIn("--provider=local", self.calls("delegate")[0]["argv"])
+        self.assertEqual(reply["worker"], {"role": "builder", "provider": "claude", "model": "sonnet"})
+
     def test_a_declined_local_task_starts_the_saved_fallback_under_the_same_task_id(self):
         self.local_first("--fallback-provider", "codex", "--fallback-model", "gpt-6.2-sol")
         self.script["status"] = [{"out": self.local_run("blocked", "provider_model_unavailable")}]
