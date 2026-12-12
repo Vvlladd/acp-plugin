@@ -75,12 +75,19 @@ def run_flow_helper_tests():
     surface = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
                and [getattr(t, "id", None) for t in node.targets] == ["ALLOWED"]]
     require(surface == [FLOW_SURFACE], "Flow helper command surface changed")
+    # The LocalModels launcher: its read-only status only. A local model starts inside an ACP
+    # local attempt, never from the helper, so `run` and `route` stay out.
+    local = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+             and [getattr(t, "id", None) for t in node.targets] == ["LOCAL_ALLOWED"]]
+    require(local == [{("status",)}], "Flow helper launcher surface changed")
     for function in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
         names = {n.attr for n in ast.walk(function) if isinstance(n, ast.Attribute)}
         calls = {n.value.id for n in ast.walk(function) if isinstance(n, ast.Attribute)
                  and isinstance(n.value, ast.Name)}
         require("binary" not in names or function.name in ("__init__", "acp"),
                 f"Flow helper reaches acp outside its checked entry point: {function.name}")
+        require("launcher" not in names or function.name in ("__init__", "local_models"),
+                f"Flow helper reaches local-models outside its checked entry point: {function.name}")
         require("subprocess" not in calls or function.name == "run",
                 f"Flow helper gained another execution path: {function.name}")
     for relative, limit in (("acp-quick", 120), ("acp-qrspi", 150)):

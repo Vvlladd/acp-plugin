@@ -43,7 +43,20 @@ sys.stderr.write(reply.get("err", ""))
 sys.exit(reply.get("code", 0))
 '''
 
+# A fake LocalModels launcher. It logs each call and answers `status` from FAKE_LOCAL_STATUS, so no
+# test can reach a real launcher in ~/.local/bin or start a model.
+FAKE_LOCAL = r'''#!%s
+import json, os, sys
+with open(os.environ["FAKE_ACP_LOG"] + ".local", "a") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\n")
+if sys.argv[1:] != ["status"]:
+    sys.exit(97)
+sys.stdout.write(os.environ.get("FAKE_LOCAL_STATUS", json.dumps(
+    {"version": 1, "gpu": {"gpu_busy": False, "proposal_busy": False, "waiting": False}})))
+'''
+
 RUN = "0b0e7c3a-6f0e-4d1c-9a51-2f6f6f1d0a11"
+LOCAL_RUN = "2c3d4e5f-0000-4000-8000-000000000003"
 AGENT = "7c9d2d1e-11aa-4b7c-8f3e-5a5b6c7d8e9f"
 REVIEWER = "9e8d7c6b-22bb-4c8d-9a4f-6b6c7d8e9f0a"
 ATTEMPT = "1a2b3c4d-33cc-4d9e-8b5a-7c7d8e9f0a1b"
@@ -143,6 +156,9 @@ class FlowHelper(unittest.TestCase):
         fake = bin_dir / "acp"
         fake.write_text(FAKE_ACP % sys.executable)
         fake.chmod(0o755)
+        launcher = bin_dir / "local-models"
+        launcher.write_text(FAKE_LOCAL % sys.executable)
+        launcher.chmod(0o755)
         self.log = self.scratch / "acp.log"
         self.script_path = self.scratch / "script.json"
         self.state = self.scratch / "private" / "flow.json"
@@ -455,6 +471,138 @@ class FlowHelper(unittest.TestCase):
         self.flow("default-model", "--provider", "claude", "--model", "opus")
         code, reply = self.flow("default-model", "--provider", "claude", "--clear")
         self.assertEqual((reply["status"], reply["models"]), ("cleared", {}))
+
+    # -- local-first ------------------------------------------------------------------------
+
+    def local_calls(self):
+        path = Path(str(self.log) + ".local")
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def local_run(self, status="awaiting_gate", error=None, gates=()):
+        """A status snapshot of the local builder's run."""
+        report = snapshot(status=status, gates=gates, agent_status="done",
+                          attempt_status="spawn_failed" if error else "succeeded",
+                          runId=LOCAL_RUN, blockedReason="the builder was refused" if error else None)
+        for row in report["agents"] + report["attempts"]:
+            row["runId"] = LOCAL_RUN
+        report["agents"][0].update(provider="local", model="auto")
+        report["attempts"][0].update(costUsd=0.0, error=error and {"code": error, "message": "declined"})
+        return report
+
+    def local_first(self, *fallback):
+        code, reply = self.flow("default-model", "--local-first", "on", *fallback)
+        self.assertEqual((code, reply["status"]), (0, "saved"), reply)
+        self.script["delegate --help"] = [{"out": ONE_RUN_HELP}]
+        self.script["delegate"] = [
+            {"out": {"agentId": AGENT, "runId": LOCAL_RUN, "attemptId": ATTEMPT,
+                     "status": "running", "worktree": WORKTREE}},
+            {"out": {"agentId": REVIEWER, "runId": RUN, "attemptId": ATTEMPT,
+                     "status": "running", "worktree": WORKTREE}}]
+
+    def test_the_local_first_policy_is_saved_only_on_request_and_keeps_saved_models(self):
+        saved = self.home / ".config/acp/flow-defaults.json"
+        self.flow("default-model", "--provider", "codex", "--model", "gpt-6.2-sol")
+        code, reply = self.flow("default-model", "--local-first", "on", "--fallback-provider",
+                                "codex", "--fallback-model", "gpt-6.2-sol")
+        self.assertEqual(reply["localFirst"], {"model": "auto", "fallback": {
+            "provider": "codex", "model": "gpt-6.2-sol"}})
+        self.flow("default-model", "--provider", "claude", "--model", "opus")
+        code, reply = self.flow("default-model")
+        self.assertEqual(reply["models"], {"codex": "gpt-6.2-sol", "claude": "opus"})
+        self.assertEqual(reply["localFirst"]["fallback"]["provider"], "codex")
+        self.assertEqual(stat.S_IMODE(saved.stat().st_mode), 0o600)
+        for words, error in ((["--local-first", "on", "--fallback-provider", "codex"], "together"),
+                             (["--local-first", "on", "--provider", "codex"], "alone"),
+                             (["--local-first", "off", "--local-model", "qwen3.8-27b"], "no other"),
+                             (["--fallback-provider", "codex", "--fallback-model", "x"], "need --local-first")):
+            code, reply = self.flow("default-model", *words)
+            self.assertEqual((code, reply["status"]), (1, "failed"), words)
+            self.assertIn(error, reply["error"])
+        code, reply = self.flow("default-model", "--local-first", "off")
+        self.assertEqual((reply["status"], reply.get("localFirst")), ("cleared", None))
+        self.assertEqual(json.loads(saved.read_text())["models"], {"codex": "gpt-6.2-sol", "claude": "opus"})
+        self.assertFalse(self.log.exists())  # Saving a policy never reaches the control plane.
+        self.assertEqual(self.local_calls(), [])
+
+    def test_a_small_builder_task_goes_to_the_local_builder_first(self):
+        self.local_first()
+        self.script["status"] = [{"out": self.local_run(gates=[gate(run_id=LOCAL_RUN)])}]
+        code, reply = self.delegate()
+        self.assertEqual((code, reply["status"]), (3, "needs_human"), reply)
+        sent = self.calls("delegate")[0]["argv"]
+        self.assertIn("--provider=local", sent)
+        self.assertIn("--model=auto", sent)
+        self.assertEqual(len(self.calls("delegate")), 1)
+        checked = self.calls("team preflight")[1]["argv"]
+        self.assertIn("--provider=local", checked)
+        self.assertEqual(reply["worker"], {"role": "builder", "provider": "local", "model": "auto"})
+        self.assertEqual(reply["localFirst"], {"policy": "saved", "model": "auto",
+                                               "fallback": None, "chosen": True})
+        self.assertEqual(self.local_calls(), [["status"]])
+
+    def test_a_declined_local_task_starts_the_saved_fallback_under_the_same_task_id(self):
+        self.local_first("--fallback-provider", "codex", "--fallback-model", "gpt-6.2-sol")
+        self.script["status"] = [{"out": self.local_run("blocked", "provider_model_unavailable")}]
+        code, reply = self.delegate("--task-id", "T7")
+        self.assertEqual((code, reply["status"]), (0, "delegated"), reply)
+        local, paid = self.calls("delegate")
+        self.assertIn("--provider=local", local["argv"])
+        self.assertIn("--provider=codex", paid["argv"])
+        self.assertIn("--model=gpt-6.2-sol", paid["argv"])
+        for call in (local, paid):
+            self.assertIn("--task-id=T7", call["argv"])
+        self.assertEqual(reply["runId"], RUN)
+        self.assertEqual(reply["worker"], {"role": "builder", "provider": "codex", "model": "gpt-6.2-sol"})
+        self.assertEqual(reply["localFirst"]["declined"], {
+            "runId": LOCAL_RUN, "code": "provider_model_unavailable",
+            "reason": "the builder was refused", "worktreeKept": True})
+        self.assertEqual(reply["modelSource"], "local-first fallback")
+        self.assertIn("run %s stays blocked" % LOCAL_RUN, " ".join(reply["warnings"]))
+
+    def test_a_declined_local_task_without_a_fallback_goes_back_to_the_person(self):
+        self.local_first()
+        self.script["status"] = [{"out": self.local_run("blocked", "provider_usage_limit")}]
+        code, reply = self.delegate()
+        self.assertEqual((code, reply["status"], reply["reason"]), (3, "needs_human", "provider_usage_limit"))
+        self.assertEqual(len(self.calls("delegate")), 1)
+        self.assertIn("Never pick a model", reply["next"])
+
+    def test_local_first_steps_aside_and_says_why(self):
+        self.local_first()
+        cases = [
+            (("--file", "src/other.ts"), {}, "a file other than"),
+            ((), {"FAKE_LOCAL_STATUS": json.dumps({"version": 1, "gpu": {"gpu_busy": True}})}, "busy"),
+        ]
+        for extra, env, reason in cases:
+            code, reply = self.delegate(*extra, env=env)
+            self.assertEqual((code, reply["status"]), (0, "delegated"), reply)
+            self.assertNotIn("--provider=local", self.calls("delegate")[0]["argv"])
+            self.assertEqual(reply["localFirst"]["chosen"], False)
+            self.assertIn(reason, reply["localFirst"]["skipped"])
+            self.log.unlink()
+        # Scripted replies are counted per command; start this case's count afresh.
+        Path(str(self.log) + ".counts").unlink()
+        missing = preflight(blocked=True, workers=[
+            worker("builder", "local", "auto", executableAvailable=False, issue="provider_missing")])
+        self.script["team preflight"] = [{"out": preflight()}, {"code": 1, "out": missing},
+                                         {"out": preflight()}]
+        code, reply = self.delegate()
+        self.assertEqual((code, reply["status"]), (0, "delegated"), reply)
+        self.assertEqual(reply["localFirst"]["skipped"], "preflight: provider_missing")
+        self.log.unlink()
+        # A worker the person chose on the call wins; the policy is not mentioned.
+        code, reply = self.delegate("--to", "codex", "--model", "gpt-6.2-sol")
+        self.assertNotIn("localFirst", reply)
+        self.assertIn("--provider=codex", self.calls("delegate")[0]["argv"])
+
+    def test_the_result_of_a_declined_local_run_names_the_fallback_and_starts_nothing(self):
+        self.flow("default-model", "--local-first", "on", "--fallback-provider", "claude",
+                  "--fallback-model", "opus")
+        self.script["status"] = [{"out": self.local_run("blocked", "provider_model_unavailable")}]
+        code, reply = self.flow("result", LOCAL_RUN)
+        self.assertEqual((code, reply["status"]), (1, "blocked"))
+        self.assertIn("--to claude --model opus --task-id T1", reply["next"])
+        self.assertNotIn("delegate", self.keys())
 
     def test_a_blocked_preflight_stops_before_submission(self):
         blocked = preflight(blocked=True, workers=[

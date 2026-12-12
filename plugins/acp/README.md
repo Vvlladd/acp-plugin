@@ -12,6 +12,11 @@ skill directly for one question or one task. They pre-approve no shell command.
 The helper's `default-model` command saves the model a person asked to keep for a provider, in
 `~/.config/acp/flow-defaults.json`. A later call without `--model` uses it when the connected
 catalog still lists it, and the reply names `modelSource`. Nothing else writes that file.
+`default-model --local-first on` saves a policy there that tries a LocalModels builder first
+for a builder task naming one or two `.py`, `.rs` or `.swift` files. The helper reads only
+`local-models status`. ACP's own local worker runs the model and applies only its patch, and
+the usual checks and gate follow. A declined task starts the saved fallback builder under the same
+task id, or goes back to the person. Every such reply carries `localFirst`.
 The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
 run a read-only debate with the other provider's model. The pinned 0.1.2 runtime includes debates.
 

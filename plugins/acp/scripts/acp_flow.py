@@ -36,6 +36,12 @@ ALLOWED = {
     ("debate", "start"), ("debate", "end"),
 }
 PROVIDERS = ("claude", "codex")
+# The LocalModels launcher's surface: a read-only status report. A model starts only inside an
+# ACP local attempt (`acp local-worker`), never from this helper.
+LOCAL_ALLOWED = {("status",)}
+LOCAL_SUFFIXES = (".py", ".rs", ".swift")
+# Codes a local builder ends with when it declined a brief or found the GPU busy.
+LOCAL_DECLINES = ("provider_model_unavailable", "provider_usage_limit")
 PLUGIN_NAME = "acp"
 ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 MAX_PLAN_ITEMS = 20
@@ -89,23 +95,86 @@ def defaults_path():
     return os.path.join(base, "acp", "flow-defaults.json")
 
 
-def saved_models():
-    """The model the person saved for each provider on this host.  Only `default-model` writes it."""
+def saved_defaults():
     try:
         with open(defaults_path(), encoding="utf-8") as source:
             saved = json.load(source)
     except (OSError, ValueError):
         return {}
-    models = saved.get("models") if isinstance(saved, dict) and saved.get("kind") == DEFAULTS_KIND else None
+    return saved if isinstance(saved, dict) and saved.get("kind") == DEFAULTS_KIND else {}
+
+
+def saved_models():
+    """The model the person saved for each provider on this host.  Only `default-model` writes it."""
+    models = saved_defaults().get("models")
     return dict((provider, model) for provider, model in (models or {}).items()
                 if provider in PROVIDERS and isinstance(model, str) and MODEL_PATTERN.match(model))
 
 
+def local_policy():
+    """The person's saved local-first policy, or None.  Only `default-model --local-first` writes it."""
+    policy = saved_defaults().get("localFirst")
+    if not isinstance(policy, dict) or not MODEL_PATTERN.match(str(policy.get("model") or "")):
+        return None
+    fallback = policy.get("fallback")
+    if not (isinstance(fallback, dict) and fallback.get("provider") in PROVIDERS
+            and MODEL_PATTERN.match(str(fallback.get("model") or ""))):
+        fallback = None
+    return {"model": policy["model"], "fallback": fallback and {
+        "provider": fallback["provider"], "model": fallback["model"]}}
+
+
+def write_defaults(models, policy):
+    path = defaults_path()
+    saved = {"kind": DEFAULTS_KIND, "version": 1, "models": models}
+    if policy:
+        saved["localFirst"] = policy
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as target:
+        json.dump(saved, target)
+    return path
+
+
+def local_first_setting(args):
+    """Turn the local-first builder policy on or off.  Starts nothing."""
+    if args.provider or args.model or args.clear:
+        raise Stop("failed", step="default-model", error="pass --local-first alone, or --provider "
+                                                         "with --model or --clear")
+    fallback = None
+    if args.local_first == "on":
+        if not MODEL_PATTERN.match(args.local_model):
+            raise Stop("failed", step="default-model", error="a model id is 1-80 letters, digits or ._:/[]-")
+        if bool(args.fallback_provider) != bool(args.fallback_model):
+            raise Stop("failed", step="default-model",
+                       error="pass --fallback-provider and --fallback-model together")
+        if args.fallback_model and not MODEL_PATTERN.match(args.fallback_model):
+            raise Stop("failed", step="default-model", error="a model id is 1-80 letters, digits or ._:/[]-")
+        if args.fallback_provider:
+            fallback = {"provider": args.fallback_provider, "model": args.fallback_model}
+    elif args.fallback_provider or args.fallback_model or args.local_model != "auto":
+        raise Stop("failed", step="default-model", error="--local-first off takes no other option")
+    policy = {"model": args.local_model, "fallback": fallback} if args.local_first == "on" else None
+    path = write_defaults(saved_models(), policy)
+    return dict(status="saved" if policy else "cleared", localFirst=policy, path=path,
+                next=("A builder task naming one or two .py, .rs or .swift files, with no --to or "
+                      "--model, now tries the local builder first, and every reply says so. %s"
+                      % ("A declined local task starts a new run on %s %s under the same task id."
+                         % (fallback["provider"], fallback["model"]) if fallback else
+                         "A declined local task stops for the person; no paid model is chosen.")
+                      if policy else "Builder tasks use the saved team or the chosen worker again."))
+
+
 def default_model(args):
     """Show, save or clear the person's own default model for a provider.  Starts nothing."""
+    if args.local_first:
+        return local_first_setting(args)
+    if args.local_model != "auto" or args.fallback_provider or args.fallback_model:
+        raise Stop("failed", step="default-model", error="--local-model and the fallback options "
+                                                         "need --local-first on")
     path, models = defaults_path(), saved_models()
     if not args.model and not args.clear:
-        return dict(status="shown", models=models, path=path,
+        return dict(status="shown", models=models, localFirst=local_policy(), path=path,
                     next="A saved model is used for that provider when a call gives no --model, "
                          "and the reply says so. Save one only when the person asks to keep a "
                          "model choice.")
@@ -119,10 +188,7 @@ def default_model(args):
         models.pop(args.provider, None)
     else:
         models[args.provider] = args.model
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(handle, "w", encoding="utf-8") as target:
-        json.dump({"kind": DEFAULTS_KIND, "version": 1, "models": models}, target)
+    write_defaults(models, saved_defaults().get("localFirst"))
     return dict(status="cleared" if args.clear else "saved", provider=args.provider,
                 model=None if args.clear else args.model, models=models, path=path,
                 next="Calls for %s ask the person for a model again." % args.provider if args.clear
@@ -220,6 +286,8 @@ class Flow:
         self.warnings = []
         self.model_source = None
         self.binary = shutil.which("acp")
+        self.launcher = shutil.which("local-models")
+        self.local_first = None
         if not self.binary:
             raise Stop("failed", step="acp", error="acp is not on PATH",
                        next="Install the runtime as docs/INSTALLATION.md says; the plugin "
@@ -241,6 +309,14 @@ class Flow:
         if verb[-1] != "--help":
             argv += ["--repo", self.root]
         return run(argv + list(rest), timeout=options.get("timeout", 60))
+
+    def local_models(self, verb):
+        """The LocalModels launcher, for the read-only commands in LOCAL_ALLOWED only."""
+        if verb not in LOCAL_ALLOWED:
+            raise AssertionError("command outside the helper's launcher surface: %r" % (verb,))
+        if not self.launcher:
+            return 127, "", "local-models is not on PATH"
+        return run([self.launcher] + list(verb), timeout=60)
 
     def acp_json(self, verb, *rest, **options):
         step = options.pop("step", " ".join(verb))
@@ -423,6 +499,11 @@ class Flow:
         base = self.attach()
         saved = self.saved_team()
         report = self.preflight()
+        local = self.delegate_local(task_id, base, saved, report)
+        return local if local is not None else self.submit(task_id, base, saved, report)
+
+    def submit(self, task_id, base, saved, report):
+        args = self.args
         role = args.role
         workers = {w.get("role"): w for w in report.get("workers") or [] if isinstance(w, dict)}
         current = (workers.get(role) or {}).get("assignment")
@@ -461,7 +542,17 @@ class Flow:
                 self.warnings.append("the builder and the reviewer are both %s for this run, so the "
                                      "review is not a second opinion from the other provider" % provider)
         self.check_preflight(report, base)
+        result = self.send(task_id, base, current, extra)
+        if args.wait:
+            result.update(self.watch(result["runId"], args.wait))
+        else:
+            result.update(status="delegated",
+                          next=self.helper_command("result", str(result["runId"]), "--wait", "120"))
+        return result
 
+    def send(self, task_id, base, current, extra):
+        """Submit the delegation once and describe the run it started."""
+        args, role = self.args, self.args.role
         command = ["--role=" + role, "--task-id=" + task_id]
         command += ["--title=" + args.title] if args.title else []
         command += ["--base-ref=" + args.base_ref] if args.base_ref else []
@@ -489,12 +580,94 @@ class Flow:
         if os.path.isfile(viewer):
             result["viewer"] = "node %s --repo %s --port 0 --auto-open --run-id %s" % (
                 shlex.quote(viewer), shlex.quote(self.root), shlex.quote(str(run_id)))
-        if args.wait:
-            result.update(self.watch(run_id, args.wait))
-        else:
-            result.update(status="delegated",
-                          next=self.helper_command("result", str(run_id), "--wait", "120"))
         return result
+
+    # -- local-first ------------------------------------------------------------------------
+
+    def delegate_local(self, task_id, base, saved, report):
+        """Try the saved local-first builder.  None means use the normal builder."""
+        args, policy = self.args, local_policy()
+        if not policy or args.role != "builder" or args.to or args.model:
+            return None
+        self.local_first = {"policy": "saved", "model": policy["model"],
+                            "fallback": policy["fallback"], "chosen": False}
+        files = args.file or []
+        if not 1 <= len(files) <= 2 or not all(path.endswith(LOCAL_SUFFIXES) for path in files):
+            return self.skip_local("the task names no file, more than two, or a file other "
+                                   "than .py, .rs or .swift")
+        if report.get("mode") != "build":
+            return self.skip_local("the saved team is in %s mode" % report.get("mode"))
+        code, usage, _ = self.acp(("delegate", "--help"))
+        if code != 0 or not re.search(r"(?m)^\s*--provider\b", usage):
+            return self.skip_local("this acp cannot choose a worker for one run")
+        busy = self.local_busy()
+        if busy:
+            return self.skip_local(busy)
+        extra = ["--provider=local", "--model=" + policy["model"]]
+        checked = self.preflight(one_run=extra)
+        if checked is None:
+            return self.skip_local("this acp has no local builder")
+        if checked.get("blocked") is not False:
+            row = next((w for w in checked.get("workers") or [] if isinstance(w, dict)
+                        and w.get("role") == "builder"), {})
+            return self.skip_local("preflight: %s" % (row.get("issue") or "blocked"))
+        self.check_preflight(checked, base)
+        self.local_first["chosen"] = True
+        current = {"provider": "local", "model": policy["model"]}
+        result = self.send(task_id, base, current, extra)
+        # A decline or a busy GPU ends the attempt within the launcher's two 60-second checks.
+        admission = int(os.environ.get("ACP_FLOW_LOCAL_ADMISSION_SEC", "150"))
+        result.update(self.watch(result["runId"], max(args.wait, admission)))
+        code = self.local_decline(result)
+        if not code:
+            if result.get("status") == "waiting" and not args.wait:
+                result["status"] = "delegated"
+            return result
+        declined = {"runId": result["runId"], "code": code,
+                    "reason": result.get("blockedReason"), "worktreeKept": True}
+        self.local_first["declined"] = declined
+        fallback = policy["fallback"]
+        if not fallback:
+            raise Stop("needs_human", taskId=task_id, reason=code, **dict(base, next=(
+                "Human decision: the local builder declined this task (%s). Ask the person "
+                "whether to hand it to a paid builder, then repeat this call with --to and "
+                "--model and the same --task-id. Never pick a model for them. Run %s stays "
+                "blocked with its worktree kept." % (code, result["runId"]))))
+        self.warnings.append("the local builder declined (%s); run %s stays blocked with its "
+                             "worktree kept, and the saved fallback %s %s builds this task"
+                             % (code, result["runId"], fallback["provider"], fallback["model"]))
+        args.to, args.model = fallback["provider"], fallback["model"]
+        self.model_source = "local-first fallback"
+        return self.submit(task_id, base, saved, report)
+
+    def skip_local(self, reason):
+        self.local_first["skipped"] = reason
+        return None
+
+    def local_busy(self):
+        """Why the local builder cannot start now, from `local-models status`; None when it may."""
+        code, out, _ = self.local_models(("status",))
+        if code != 0:
+            # The daemon's own PATH decides; its preflight reports a missing launcher.
+            return None
+        try:
+            report = json.loads(out)
+        except ValueError:
+            return None
+        gpu = report.get("gpu") if isinstance(report, dict) else None
+        if isinstance(gpu, dict) and (gpu.get("gpu_busy") is True or gpu.get("proposal_busy") is True):
+            return "the local GPU or proposal lock is busy"
+        return None
+
+    def local_decline(self, result):
+        """The typed code a blocked local builder ended with, if it declined."""
+        if result.get("status") != "blocked":
+            return None
+        for row in result.get("agents") or []:
+            code = (row.get("error") or {}).get("code") if isinstance(row.get("error"), dict) else None
+            if row.get("role") == "builder" and row.get("provider") == "local" and code in LOCAL_DECLINES:
+                return code
+        return None
 
     def saved_team(self):
         code, out, err = self.acp(("team", "get"))
@@ -741,6 +914,15 @@ class Flow:
             result.update(status="blocked",
                           next="Report the recorded reason and let the person decide; escalate "
                                "instead of pushing.")
+            fallback = (local_policy() or {}).get("fallback")
+            if fallback and any(row.get("role") == "builder" and row.get("provider") == "local"
+                                for row in rows):
+                result["next"] += (" The saved local-first policy names %s %s as the fallback: "
+                                   "to use it, repeat the same delegate call with --to %s "
+                                   "--model %s --task-id %s." % (
+                                       fallback["provider"], fallback["model"],
+                                       fallback["provider"], fallback["model"],
+                                       result["task"]["id"]))
         elif state in ("failed", "cancelled"):
             result.update(status="failed",
                           next="Report the recorded outcome. New work needs a new request.")
@@ -1138,6 +1320,13 @@ def parser():
     default.add_argument("--provider", choices=PROVIDERS)
     default.add_argument("--model", help="the model the person asked to keep")
     default.add_argument("--clear", action="store_true")
+    default.add_argument("--local-first", choices=("on", "off"),
+                         help="try a LocalModels builder first for small builder tasks")
+    default.add_argument("--local-model", default="auto",
+                         help="the local model, `auto` to let the launcher choose")
+    default.add_argument("--fallback-provider", choices=PROVIDERS,
+                         help="the paid builder for a task the local builder declines")
+    default.add_argument("--fallback-model", help="the fallback provider's model")
 
     plan = commands.add_parser("qrspi-plan", help="convert a QRSPI tasks.json; never submits")
     plan.add_argument("tasks")
@@ -1176,6 +1365,8 @@ def main(argv=None):
     if flow and flow.model_source and payload.get("status") != "needs_model":
         payload["modelSource"] = flow.model_source
         payload["model"] = payload.get("model") or flow.args.model
+    if flow and flow.local_first:
+        payload["localFirst"] = flow.local_first
     if flow and flow.warnings:
         payload["warnings"] = flow.warnings + list(payload.get("warnings") or [])
     payload = {key: value for key, value in payload.items() if value is not None}

@@ -58,6 +58,8 @@ reads the team, runs team preflight and submits the task.
   when the person asked for that provider. On `needs_model` ask them to pick from
   `modelChoices`, then repeat with `--model`. Never pick a model for them. Only when they ask
   to keep a choice, run `FLOW default-model --provider P --model M`. Replies then name `modelSource`.
+- Only when the person asks for local models first, run `FLOW default-model --local-first on`, adding `--fallback-provider P --fallback-model M` if they name a paid builder for tasks the local one declines.
+  Then report each reply's `localFirst`: whether a local model built the task or why it was skipped, and any `declined` run left blocked for them to close.
 - `needs_team`: this runtime cannot change the builder for one run. Show the person `changes`
   and `team`, and say the change also applies to later runs. Run `command` only after they
   confirm that exact document in this conversation, then repeat the call. Otherwise keep the
@@ -94,8 +96,7 @@ FLOW result RUN_ID --repo ROOT --state HANDLE --wait 120
 FLOW finish --repo ROOT --state HANDLE
 ```
 
-`result` reports `runStatus`, each agent's state and cost, a bounded `preview`, `resultPath`,
-`branch`, `spendUsd` and any `humanDecisions`.
+`result` reports `runStatus`, each agent's state and cost, a bounded `preview`, `resultPath`, `branch`, `spendUsd` and any `humanDecisions`.
 
 - `waiting`: run it again. Work continues in the daemon between calls.
 - `needs_human`: a gate is pending. Read
@@ -104,8 +105,7 @@ FLOW finish --repo ROOT --state HANDLE
 - `done`: report the outcome and `branch`. Integration commits on the run branch only.
 - `blocked` or `failed`: report the recorded reason and let the person decide.
 
-Run `finish` when this conversation ends its ACP use, not after each call. It releases only
-this conversation's session. A managed daemon then exits once nothing else needs it.
+Run `finish` when this conversation ends its ACP use, not after each call. It releases only this conversation's session. A managed daemon then exits once nothing else needs it.
 
 ## Steps only the person takes
 
