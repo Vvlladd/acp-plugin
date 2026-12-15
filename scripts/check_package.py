@@ -130,6 +130,10 @@ def check_confirmation_contract():
                    "Escalations and external verification decisions remain human decisions",
                    "A denied, dismissed, timed-out or unavailable confirmation does not authorize"):
         require(phrase in flat, f"Skill lost per-run lead decision rule: {phrase}")
+    for phrase in ("## Full access", "acp gate authorize-lead <run-id> --full-access",
+                   "Their words in this chat are the only trigger",
+                   "never grants it", "Escalations and external verification still go to the person"):
+        require(phrase in flat, f"Skill lost full access rule: {phrase}")
     stale_phrases = ("in **their** shell", "relay the gate id and stop",
                      "Never run `acp gate approve`", "through your own terminal",
                      "approves through own CLI or Mac app", "via human CLI / app",

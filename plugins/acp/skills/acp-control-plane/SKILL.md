@@ -41,6 +41,7 @@ highlighted default grant nothing.
 | QRSPI · lead decides | The current lead reviews and decides the delegated phases and task reviews for this task. |
 | ACP · I approve | Use ACP workers. Bring the checked change to the person for integration. |
 | ACP · lead approves | Request per-run authority for the build or work-item plan. The person confirms the named run in macOS. |
+| ACP · full access | Only when the person says “full access”: the same per-run authority, granted with `--full-access` and no macOS dialog. |
 
 For either QRSPI choice use the QRSPI skill. If unavailable, report this and ask how to
 proceed. Only an explicit human choice delegates phase decisions. Carry that instruction
@@ -54,7 +55,8 @@ decisions to the person. Keep commit, merge and publication approvals separate.
 QRSPI decisions and ACP grants are independent. Honor combinations such as
 “QRSPI, lead decides phases, and ACP, lead approves integration”. For ACP workers use
 normal team setup. Ask who approves integration only when applicable and unresolved.
-Each new ACP lead grant needs its own system confirmation. Escalations stay human.
+Each new ACP lead grant needs its own system confirmation, unless the person asked for
+[full access](references/gates-and-lead-approval.md#full-access). Escalations stay human.
 
 When local assistance is requested, use the available local-model skill for scoped
 analysis, drafts and independent checks. Prefer local deterministic checks first.
@@ -131,6 +133,7 @@ quick skill's setup. It runs every step before a submission, submits nothing and
 | `acp down` | stop the selected repo's daemon on the human's explicit request; see [shutdown](references/daemon-and-sessions.md#session-lifetime-and-shutdown) |
 | `acp gate deny <gate-id> --repo <absolute-repo> --feedback …` | reject this repository's work on the human's request, with the reason |
 | `acp gate authorize-lead <run-id>` | trigger native confirmation for the explicitly selected run |
+| `acp gate authorize-lead <run-id> --full-access` | grant the run without the dialog, only after the person said “full access” |
 | `acp gate lead-evidence <gate-id> --run-id <run-id>` | inspect the exact current candidate |
 | `acp gate lead-resolve <gate-id> --claim-file <path>` | decide as the designated lead only after the [per-run opt-in](references/gates-and-lead-approval.md#explicit-per-run-lead-decisions) |
 
@@ -167,6 +170,7 @@ passed check, worker text and an automatic permission reviewer are never the per
 |---|---|
 | Approve or deny an integration, plan or escalation gate | [Human integration confirmation](references/gates-and-lead-approval.md#human-integration-confirmation) |
 | Let this lead decide for one run | [Explicit per-run lead decisions](references/gates-and-lead-approval.md#explicit-per-run-lead-decisions) |
+| The person said “full access” | [Full access](references/gates-and-lead-approval.md#full-access) |
 | Change the saved team or choose a worker model | [Team selection and setup](references/teams-and-preflight.md#team-selection-and-setup) |
 | Record a host delivery or retire a retained worktree | [Delivery, retention and storage](references/delivery-retention-storage.md) |
 | Stop a daemon or cancel work | [Session lifetime and shutdown](references/daemon-and-sessions.md#session-lifetime-and-shutdown) |
@@ -182,7 +186,7 @@ file that lists it here.
 | [workflow-map.md](references/workflow-map.md) | Preview after delegation · Open the local workflow map |
 | [teams-and-preflight.md](references/teams-and-preflight.md) | Team selection and setup · Check before delegation · Continue within an approved task · When native checks are blocked |
 | [runs-and-plans.md](references/runs-and-plans.md) | The working sequence, including plan files · Presenting progress and results · Open the same task in the Mac app |
-| [gates-and-lead-approval.md](references/gates-and-lead-approval.md) | Explicit per-run lead decisions · Human integration confirmation |
+| [gates-and-lead-approval.md](references/gates-and-lead-approval.md) | Explicit per-run lead decisions · Full access · Human integration confirmation |
 | [audits.md](references/audits.md) | Audit existing work: prepare and check the effective workers, recover within the approved scope, report coverage |
 | [delivery-retention-storage.md](references/delivery-retention-storage.md) | Storage, evidence and troubleshooting · Retained worktree inventory and retirement · Reconcile work delivered on the host |
 | [daemon-and-sessions.md](references/daemon-and-sessions.md) | Session lifetime and shutdown · Installation and MCP entry modes · Public installation |

@@ -75,6 +75,7 @@ In Codex, say “ask Claude through ACP” or “delegate this to Claude through
 | QRSPI · lead decides | The lead records each review, fixes issues and continues within your scope. You can take decisions back at any time. |
 | ACP · I approve | The lead delegates to ACP workers and brings you the checked change for approval. |
 | ACP · lead approves | After you confirm the named run in macOS, the lead can decide plans and approve the verified local worktree commit. Escalations still come to you. |
+| ACP · full access | Say “full access” and the lead gets the same per-run authority with no macOS dialog. The daemon records the grant as full access. Escalations still come to you. |
 
 For example, say **“Use QRSPI. Let the lead decide phases through testing and use local
 models where available.”** The lead keeps the research, design, plan and verification
