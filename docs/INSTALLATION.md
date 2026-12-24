@@ -9,7 +9,8 @@ analyzer. **The Mac app and Rust toolchain are not required.** Provider access i
 The installer preserves quarantine and does not bypass Gatekeeper. If execution is blocked, stop
 and use a later signed/notarized release. See [signing status](SIGNING.md).
 
-**Plugin 0.2.19** opens the map after delegation on macOS. Quick setup installs CLI
+**Plugin 0.2.20** adds [host-run simulator checks](../plugins/acp/skills/acp-control-plane/references/xcode-cache.md#simulator-tests-from-a-sandbox)
+for sandboxed builders. It opens the map after delegation on macOS. Quick setup installs CLI
 0.1.3 and its matching helper. This pair includes team preflight, summary repair,
 debates, one-run reviewers, bounded audit batches and optional image review.
 Upgrade all history readers before recording a debate or a new audit snapshot.

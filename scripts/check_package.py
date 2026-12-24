@@ -318,6 +318,12 @@ def main():
     contract_tests = run_native_contract_tests()
     retention_tests = run_retention_contract_tests()
     flow_tests = run_flow_helper_tests()
+    simulator = subprocess.run([sys.executable, "-B", "tests/test_xcode_simulator.py"],
+                               cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=60)
+    require(simulator.returncode == 0, "Simulator handoff tests failed:\n" + simulator.stdout)
+    count = re.search(r"Ran ([1-9]\d*) tests?", simulator.stdout)
+    require(count is not None, "Missing simulator handoff tests")
 
     runtime = read_json("docs/runtime-release.json")
     installer = (ROOT / "scripts/install-runtime.sh").read_text()
@@ -356,6 +362,7 @@ def main():
                       "auditRecoveryTests": audit_tests,
                       "retentionContractTests": retention_tests,
                       "flowHelperTests": flow_tests,
+                      "simulatorHandoffTests": int(count.group(1)),
                       "runtimeIncluded": False}, indent=2))
 
 

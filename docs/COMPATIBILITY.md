@@ -6,13 +6,14 @@ transcripts and per-run lead approvals. Ordinary runs ask the person before inte
 
 | Component | Package expectation | Limit |
 |---|---|---|
-| Plugin distribution | `0.2.19` in portable/Claude/Codex identities | Independent of daemon and skill versions |
-| Browser preview | Bundled Node.js server and assets | The 0.2.19 skill opens the viewer after delegation on macOS. Say “no preview” to skip it. |
+| Plugin distribution | `0.2.20` in portable/Claude/Codex identities | Independent of daemon and skill versions |
+| Browser preview | Bundled Node.js server and assets | The 0.2.20 skill opens the viewer after delegation on macOS. Say “no preview” to skip it. |
 | Shared skill contract | `0.11.0`, recorded in source skill metadata | Commands require matching runtime capabilities |
 | QRSPI phase choices | Shared skill and separate QRSPI plugin | Human decisions by default. An explicit task choice can delegate phase and task reviews. ACP grants stay scoped to a confirmed run. |
 | One-run audits and visual coverage | Matching 0.1.3 CLI and owner with `auditOptionsVersion: 1` in preflight | Check the MCP input schema before using new options. Upgrade history readers before storing new evidence. |
 | Lost audit reply | Python 3.8+ and the trusted skill's read-only recovery helper | Matches one freshly identified task in complete local status. Only the host can verify the remaining conditions for a single guarded replay. |
-| Optional Xcode cache | Python 3, Xcode 27.3 and APFS on the same volume | Requires a trusted seed and fresh output per build. Simulator access depends on the worker sandbox. |
+| Optional Xcode cache | Python 3, Xcode 27.3 and APFS on the same volume | Requires a trusted seed and fresh output per build. Cache use is independent of simulator access. |
+| [Simulator requests](../plugins/acp/skills/acp-control-plane/references/xcode-cache.md#simulator-tests-from-a-sandbox) | Trusted self-contained project, Mac host with CoreSimulator access, Python 3.9+ | The lead runs reviewed tracked changes in a private checkout. One simulator per concurrent job. |
 | Runtime | Trusted CLI plus matching `acp-swift-checks` | Separate [preview asset](runtime-release.json); not bundled in plugin source |
 | Current public preview | macOS 26+; Apple Silicon CLI and matching arm64 analyzer | Locally tested on macOS 27; no Intel CLI, notarization or second-machine acceptance |
 | Host workflow | Existing local Claude Code/Codex chat with shell execution | No browser-only runtime; does not change the host's model |

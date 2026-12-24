@@ -18,7 +18,7 @@ goes to [Choose a workflow](../acp-control-plane/SKILL.md#choose-a-workflow) fir
 plans, lead-approved runs, team setup, the map and stop requests use that skill. A QRSPI feature
 uses [acp-qrspi](../acp-qrspi/SKILL.md). Several debate rounds use [acp-debate](../acp-debate/SKILL.md). Where they are installed, a local model (`local-models`) or the mobile factory (`mobile-factory workers`) can be the cheaper worker for a single-file fix or app work; ACP is for the other provider's model.
 
-For an explicit Xcode cache request, follow the [cache procedure](../acp-control-plane/references/xcode-cache.md) before handing off the task.
+For simulator tests or an explicit cache request, follow the [Xcode procedure](../acp-control-plane/references/xcode-cache.md) before handing off the task.
 
 ## Set up once per conversation
 

@@ -1,5 +1,22 @@
 # Free preview verification
 
+## December 24, 2026 · Plugin 0.2.20
+
+Two concurrent Codex builders requested focused tests from separate worktrees
+on the same iOS project with ACP 0.1.3. The Mac host ran both reviewed patches
+on separate iOS 27.3 simulators with Xcode 27.3. The test actions overlapped
+for 21.4 seconds. Both builders received their passing results and reached
+human integration gates. This exercise used Codex workers only.
+
+Each complete suite passed four of five tests. The unchanged base passed
+three of four. All three runs failed the same existing orientation assertion.
+A separate sandbox check without cache seeding confirmed that a failing
+test returned a failure to the requester.
+
+The [simulator handoff tests](../tests/test_xcode_simulator.py) use disposable
+Git checkouts and simulated Xcode responses. They cover snapshot identity,
+stale results, timeouts, destination checks and incomplete or failed tests.
+
 ## December 24 runtime and plugin 0.2.19
 
 The [Apple Silicon preview](runtime-release.json) pairs CLI and daemon 0.1.3 with the Swift analyzer.

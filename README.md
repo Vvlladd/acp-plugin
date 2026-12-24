@@ -117,7 +117,11 @@ the session, team preflight and the submission, and prints one JSON reply with t
 The helper never decides a gate, changes the saved team, merges or stops a daemon. Those stay
 your decisions. Runtime 0.1.3 accepts a one-run builder assignment while retaining the saved checks.
 
-## Optional Xcode cache
+## Simulator tests and optional Xcode cache
+
+When a builder cannot reach CoreSimulator, the lead can review its patch and run
+the requested test on a separate iOS simulator while the builder waits. Each job
+uses a private checkout. The builder receives the host result before finishing.
 
 Ask the lead to use the Xcode compilation cache for the task. After a successful base build,
 each parallel worker gets fresh DerivedData and its own writable copy of the compilation cache.

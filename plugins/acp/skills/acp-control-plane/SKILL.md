@@ -83,7 +83,13 @@ spawns the configured Claude or Codex lead.
 Team selection, the grouped setup, modes and the version-3 team shape continue in
 [Team selection and setup](references/teams-and-preflight.md#team-selection-and-setup).
 
-## Optional Xcode cache
+## Xcode simulator tests and optional cache
+
+When the user requests simulator tests and the builder sandbox blocks
+CoreSimulator, plan a [host check](references/xcode-cache.md#simulator-tests-from-a-sandbox)
+before delegation. Review the exact base and patch, then run each request
+on a separate simulator while its builder waits. Preserve the worker sandbox
+and identify the host as the test runner. Cache use remains opt-in.
 
 When the person opts in, follow the [Xcode cache procedure](references/xcode-cache.md)
 before delegation. Use the bundled helper for the lead's seed and each worker's
@@ -123,6 +129,7 @@ quick skill's setup. It runs every step before a submission, submits nothing and
 | `acp session status/acquire/renew/release` | inspect lifecycle; hold and release only this conversation’s own lease |
 | `acp stop` | request an atomic safe stop on the human’s explicit request |
 | `acp audit <file.json>` | inspect selected changes with saved checks or an explicit one-run reviewer |
+| Bundled [simulator helper](scripts/xcode_simulator.py) via Python 3 | Inspect a pending builder request and run one authorized host test on reviewed code |
 | Bundled [audit recovery helper](scripts/audit_recovery.py) via Python 3 | Generate a fresh task ID, compare preflight or identify one run to inspect after a lost reply |
 | Bundled [flow helper](../../scripts/acp_flow.py) via Python 3 | Run the everyday flows above, or convert a QRSPI `tasks.json` into a plan file without submitting it |
 | `acp audit --help` | verify this CLI supports audit entry |

@@ -25,6 +25,12 @@ by this package. The original conversation stays the lead. Human approval is the
 supporting runtime can grant that designated lead scoped decisions after explicit confirmation.
 No automatic download hook, daemon startup hook or MCP configuration is installed here.
 
+## Run simulator tests from a sandboxed builder
+
+For iOS tests, plan the [simulator check](skills/acp-control-plane/references/xcode-cache.md#simulator-tests-from-a-sandbox)
+before delegation. The lead reviews each patch and runs it on a separate simulator.
+The builder waits for the host result. Xcode compilation caching remains optional.
+
 ## Open the local server preview
 
 On macOS the skill opens the map after ACP accepts delegated work. Say **no preview**
@@ -39,7 +45,7 @@ The shared skill offers [QRSPI phase decisions](skills/acp-control-plane/SKILL.m
 and [one-run audit reviewers](skills/acp-control-plane/references/audits.md#audit-existing-work).
 Use a matching 0.1.3 CLI and daemon for the audit options.
 
-Distribution package version: **0.2.19**. Shared skill contract: **0.11.0**. They are independent
+Distribution package version: **0.2.20**. Shared skill contract: **0.11.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).
