@@ -10,7 +10,7 @@ MIT. Live runs need the installed daemon. The optional Mac app remains private a
 required. Provider access and usage come from your own accounts.
 
 **Release status:** the free compiled daemon/helper is available as an
-[Apple Silicon preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.2-preview.20261206).
+[Apple Silicon preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.3-preview.20261224).
 The Mac app is optional and is not included. This preview is ad hoc signed and **not notarized**;
 macOS may block downloaded binaries. Read the [installation guide](docs/INSTALLATION.md) and
 [signing status](docs/SIGNING.md) before installing.
@@ -104,7 +104,7 @@ The lead reports finished batches, images the reviewer says it viewed and gaps.
 After a lost reply the host checks durable history before taking further action.
 
 Select the task card in the map to see batch results and reported image counts.
-The pinned 0.1.2 preview includes these audit options. Even an empty v2
+The pinned 0.1.3 preview includes these audit options. Even an empty v2
 audit requires compatible history readers going forward. Check the
 [compatibility guide](docs/COMPATIBILITY.md) and [audit procedure](plugins/acp/skills/acp-control-plane/references/audits.md#audit-existing-work).
 
@@ -115,8 +115,13 @@ For one task, a one-shot second opinion or a result, the hosts use the short
 [flow helper](plugins/acp/scripts/acp_flow.py). One helper call runs Doctor, managed startup,
 the session, team preflight and the submission, and prints one JSON reply with the next step.
 The helper never decides a gate, changes the saved team, merges or stops a daemon. Those stay
-your decisions. On the 0.1.2 runtime a builder from another provider needs a saved-team change,
-so the helper returns the exact team document for you to confirm instead of applying it.
+your decisions. Runtime 0.1.3 accepts a one-run builder assignment while retaining the saved checks.
+
+## Optional Xcode cache
+
+Ask the lead to use the Xcode compilation cache for the task. After a successful base build,
+each parallel worker gets fresh DerivedData and its own writable copy of the compilation cache.
+[Setup and simulator checks](plugins/acp/skills/acp-control-plane/references/xcode-cache.md)
 
 The [acp-qrspi skill](plugins/acp/skills/acp-qrspi/SKILL.md) runs a QRSPI feature with ACP
 workers. The lead keeps the question, research, design and plan phases, because ACP has no
@@ -138,7 +143,7 @@ the recorded spend. You decide; the host never declares itself the winner. A deb
 files, changes no saved team and approves nothing. Read-only does not confine reads, so keep
 secrets out of the topic. [Debate skill](plugins/acp/skills/acp-debate/SKILL.md)
 
-Use the matching 0.1.2 CLI and daemon for debates. Once a repository's state directory holds a debate, an older
+Use the matching 0.1.3 CLI and daemon for debates. Once a repository's state directory holds a debate, an older
 daemon refuses to start on that history. See [compatibility](docs/COMPATIBILITY.md).
 
 ```mermaid

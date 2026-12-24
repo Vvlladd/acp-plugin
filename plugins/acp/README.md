@@ -18,7 +18,7 @@ for a builder task naming one or two `.py`, `.rs` or `.swift` files. The helper 
 the usual checks and gate follow. A declined task starts the saved fallback builder under the same
 task id, or goes back to the person. Every such reply carries `localFirst`.
 The short [debate skill](skills/acp-debate/SKILL.md) and its [`/acp:debate` command](commands/debate.md)
-run a read-only debate with the other provider's model. The pinned 0.1.2 runtime includes debates.
+run a read-only debate with the other provider's model. The pinned 0.1.3 runtime includes debates.
 
 The compiled daemon and matching analyzer are external dependencies, not included or licensed
 by this package. The original conversation stays the lead. Human approval is the default; a
@@ -37,9 +37,9 @@ the repository daemon is connected. [Launch instructions](skills/acp-control-pla
 
 The shared skill offers [QRSPI phase decisions](skills/acp-control-plane/SKILL.md#choose-a-workflow)
 and [one-run audit reviewers](skills/acp-control-plane/references/audits.md#audit-existing-work).
-Use a matching 0.1.2 CLI and daemon for the audit options.
+Use a matching 0.1.3 CLI and daemon for the audit options.
 
-Distribution package version: **0.2.18**. Shared skill contract: **0.10.0**. They are independent
+Distribution package version: **0.2.19**. Shared skill contract: **0.11.0**. They are independent
 of the daemon version. Provider usage comes from the user's own provider accounts.
 
 Copyright and permissions: [MIT license](LICENSE).

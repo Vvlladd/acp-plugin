@@ -1,17 +1,18 @@
 # Compatibility and release status
 
-Updated 2026-12-06. The December Apple Silicon preview supports the browser map’s worker
+Updated 2026-12-24. The December Apple Silicon preview supports the browser map’s worker
 transcripts and per-run lead approvals. Ordinary runs ask the person before integration.
 [Release manifest](runtime-release.json) · [Workflow map](../workflow-map/README.md)
 
 | Component | Package expectation | Limit |
 |---|---|---|
-| Plugin distribution | `0.2.18` in portable/Claude/Codex identities | Independent of daemon and skill versions |
-| Browser preview | Bundled Node.js server and assets | The 0.2.10 skill opens the viewer after delegation on macOS. Say “no preview” to skip it. |
-| Shared skill contract | `0.10.0`, recorded in source skill metadata | Commands require matching runtime capabilities |
+| Plugin distribution | `0.2.19` in portable/Claude/Codex identities | Independent of daemon and skill versions |
+| Browser preview | Bundled Node.js server and assets | The 0.2.19 skill opens the viewer after delegation on macOS. Say “no preview” to skip it. |
+| Shared skill contract | `0.11.0`, recorded in source skill metadata | Commands require matching runtime capabilities |
 | QRSPI phase choices | Shared skill and separate QRSPI plugin | Human decisions by default. An explicit task choice can delegate phase and task reviews. ACP grants stay scoped to a confirmed run. |
-| One-run audits and visual coverage | Matching 0.1.2 CLI and owner with `auditOptionsVersion: 1` in preflight | Check the MCP input schema before using new options. Upgrade history readers before storing new evidence. |
+| One-run audits and visual coverage | Matching 0.1.3 CLI and owner with `auditOptionsVersion: 1` in preflight | Check the MCP input schema before using new options. Upgrade history readers before storing new evidence. |
 | Lost audit reply | Python 3.8+ and the trusted skill's read-only recovery helper | Matches one freshly identified task in complete local status. Only the host can verify the remaining conditions for a single guarded replay. |
+| Optional Xcode cache | Python 3, Xcode 27.3 and APFS on the same volume | Requires a trusted seed and fresh output per build. Simulator access depends on the worker sandbox. |
 | Runtime | Trusted CLI plus matching `acp-swift-checks` | Separate [preview asset](runtime-release.json); not bundled in plugin source |
 | Current public preview | macOS 26+; Apple Silicon CLI and matching arm64 analyzer | Locally tested on macOS 27; no Intel CLI, notarization or second-machine acceptance |
 | Host workflow | Existing local Claude Code/Codex chat with shell execution | No browser-only runtime; does not change the host's model |
@@ -22,12 +23,12 @@ transcripts and per-run lead approvals. Ordinary runs ask the person before inte
 | External delivery | Matching CLI, owner and history readers for `delivery.updated` and `externally_closed` | Human macOS decisions for recording, closure and later external retirement. No lead grant covers them. Check reader compatibility before writing new events. |
 | Codex writing-worker sandbox evidence | Measured at `codex-cli 0.132.0` | Doctor warns on drift; `0.171.0-alpha.13` lead support does not establish writer sandbox parity |
 | Debates (`acp-debate` skill `0.1.0`, `/acp:debate`) | CLI with `acp debate` and an owner with `debate.start`/`debate.end`; opponent models from the `providers` block of `acp team roles` | The skill stops when `acp debate --help` fails or the CLI reports that the running daemon does not support debates. Once a state directory holds a debate, older daemons refuse that history |
-| Quick flows and QRSPI (`acp-quick` skill `0.1.0`, `acp-qrspi` skill `0.2.0`, `scripts/acp_flow.py`) | Python 3.8 or later; the same CLI commands as the shared skill; `acp debate` for `ask` | `acp delegate` 0.1.2 has no one-run `--provider`/`--model`, so a builder from another provider returns `needs_team` for a human-confirmed `acp team set`. Local-first needs an `acp` whose `delegate` takes `--provider local`, and `local-models` on the daemon's `PATH`. Without them the helper uses the normal builder and says why in `localFirst.skipped`. The helper never decides a gate or writes the team |
+| Quick flows and QRSPI (`acp-quick` skill `0.1.0`, `acp-qrspi` skill `0.2.0`, `scripts/acp_flow.py`) | Python 3.8 or later; the same CLI commands as the shared skill; `acp debate` for `ask` | Runtime 0.1.3 supports one-run `--provider` and `--model` choices. Local-first needs an `acp` whose `delegate` takes `--provider local`, and `local-models` on the daemon's `PATH`. Without them the helper uses the normal builder and says why in `localFirst.skipped`. The helper never decides a gate or writes the team |
 | Daemon-spawned Codex lead | Exactly `codex-cli 0.171.0-alpha.13` in the December preview | Separate from using an existing host conversation as lead |
 | Human integration confirmation | Host question tool when exposed and permitted, else explicit chat reply; unchanged `acp gate approve` relay | Instruction boundary, not attestation; see below |
 | Optional Mac app | Matching binary/protocol capabilities | Separate package; not needed for the host skill; approval fallback only |
 
-The [December CLI 0.1.2 and matching helper](runtime-release.json) include debates
+The [December CLI 0.1.3 and matching helper](runtime-release.json) include debates
 and the new audit options. November owners lack team preflight and host delivery. Check the
 connected owner as well as your shell. Upgrade history readers before recording
 new events. Keep the previous runtime available until verification succeeds.
@@ -35,7 +36,7 @@ After any v2 audit snapshot, including an empty comparison, that state directory
 requires a compatible daemon and history readers. Plan upgrades before submitting.
 
 Use `acp diagnostics` for offline aggregate counts. Treat `acp storage` and
-`acp delivery-inspect` as private. The [core protocol](https://github.com/Vvlladd/acp-core/blob/runtime-v0.1.2-preview.20261206/docs/PROTOCOL.md#storage-and-diagnostics)
+`acp delivery-inspect` as private. The [core protocol](https://github.com/Vvlladd/acp-core/blob/runtime-v0.1.3-preview.20261224/docs/PROTOCOL.md#storage-and-diagnostics)
 documents optional host manifests, evidence matching and owner-only exports.
 
 Validate `acp --version`, Doctor and required command help against the actual installed runtime.

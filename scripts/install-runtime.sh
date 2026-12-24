@@ -1,10 +1,10 @@
 #!/bin/bash
 # MIT. User-invoked installer; no hooks, sudo, provider calls or security bypasses.
 set -euo pipefail
-readonly RELEASE_ID='0.1.2-preview.20261206'
+readonly RELEASE_ID='0.1.3-preview.20261224'
 readonly ASSET="ACP-runtime-${RELEASE_ID}-macos-arm64.zip"
 readonly BASE_URL="https://github.com/Vvlladd/acp-core/releases/download/runtime-v${RELEASE_ID}"
-readonly EXPECTED_SHA256='55b69c35a3ef13a3f1185f484bd212f3d057de3c5b6f5fe40767b075fb52abb3'
+readonly EXPECTED_SHA256='7bcad8b706541216747311712a4f827b19e37cb02100bfd72a139b7c80bd4a36'
 install_root="${HOME}/Library/Application Support/ACP/runtimes"
 archive=''
 usage() {

@@ -11,14 +11,14 @@ metadata:
 
 # ACP quick flows
 
-This file is the whole procedure for three flows: delegate one task, ask one question, and read
-a result and finish. Do not load the `acp-control-plane` skill for them. Where a step links to
-one of its sections, read only that section.
+For delegation, questions and results, read only the linked sections of the other skills.
 
 Use it when the person asked for ACP and integration stays with them. An undecided workflow
 goes to [Choose a workflow](../acp-control-plane/SKILL.md#choose-a-workflow) first. Audits,
 plans, lead-approved runs, team setup, the map and stop requests use that skill. A QRSPI feature
 uses [acp-qrspi](../acp-qrspi/SKILL.md). Several debate rounds use [acp-debate](../acp-debate/SKILL.md). Where they are installed, a local model (`local-models`) or the mobile factory (`mobile-factory workers`) can be the cheaper worker for a single-file fix or app work; ACP is for the other provider's model.
+
+For an explicit Xcode cache request, follow the [cache procedure](../acp-control-plane/references/xcode-cache.md) before handing off the task.
 
 ## Set up once per conversation
 

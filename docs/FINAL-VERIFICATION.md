@@ -1,9 +1,21 @@
 # Free preview verification
 
+## December 24 runtime and plugin 0.2.19
+
+The [Apple Silicon preview](runtime-release.json) pairs CLI and daemon 0.1.3 with the Swift analyzer.
+The release checks on macOS 27.2.1 passed 901 Rust tests (10 ignored), warnings-denied Clippy,
+five analyzer tests, the disposable Swift Review walkthrough, its sandbox probe and six
+installer checks. Both binaries have ad hoc signatures. Developer ID signing, notarization
+and verification on another Mac remain open.
+
+The plugin includes the [opt-in Xcode cache procedure](../plugins/acp/skills/acp-control-plane/references/xcode-cache.md).
+The lead creates a seed for each project and build configuration. Workers receive private copies.
+The host can run simulator tests when the worker sandbox blocks access to CoreSimulator.
+
 ## December 6 runtime and plugin 0.2.10
 
 The [0.1.2 preview](https://github.com/Vvlladd/acp-core/releases/tag/runtime-v0.1.2-preview.20261206)
-includes the CLI and Swift analyzer. The [installer pin](runtime-release.json)
+includes the CLI and Swift analyzer. The [historical installer pin](https://github.com/Vvlladd/acp-plugin/blob/v0.2.10/docs/runtime-release.json)
 records the public source revision and archive checksum. Upgrade history readers
 before creating v2 audits or debates. See [compatibility](COMPATIBILITY.md).
 

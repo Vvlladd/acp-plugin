@@ -5,7 +5,7 @@ description: >
   after delegation unless the person says “no preview”. Also open the map on request,
   inspect workers or manage the daemon. Ordinary repository development does not invoke ACP.
 metadata:
-  version: "0.10.0"
+  version: "0.11.0"
 ---
 
 # Driving the ACP control plane from a terminal session
@@ -15,7 +15,7 @@ an audit inspects existing work without integration, and planning can use this c
 without workers. On a supporting runtime a person may explicitly authorize this designated lead
 to decide plans and verified local integration for one run. Escalations stay with the human.
 
-The 0.1.2 runtime supports one-run reviewers, bounded audit batches, debates,
+The 0.1.3 runtime supports one-run reviewers, bounded audit batches, debates,
 per-run lead decisions and worker transcripts in the browser map. Check the connected daemon’s capabilities before requesting a grant.
 Use human integration confirmation for ordinary runs.
 
@@ -82,6 +82,12 @@ spawns the configured Claude or Codex lead.
 
 Team selection, the grouped setup, modes and the version-3 team shape continue in
 [Team selection and setup](references/teams-and-preflight.md#team-selection-and-setup).
+
+## Optional Xcode cache
+
+When the person opts in, follow the [Xcode cache procedure](references/xcode-cache.md)
+before delegation. Use the bundled helper for the lead's seed and each worker's
+private copy. Keep the requested checks and record any host verification.
 
 ## Everyday flows
 
